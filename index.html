@@ -1340,7 +1340,7 @@ body.has-bg-img #custom-bg-scrim{opacity:var(--bg-opacity);}
   </div>
 </div>
 
-<!-- IMPORT ARTICLE SHEET (SCREENSHOT OCR/VISION + COURSE FILE + PASTE) -->
+<!-- IMPORT ARTICLE SHEET (SCREENSHOT OCR/VISION + COURSE FILE + PASTE + AI AUTO-FORMAT) -->
 <div class="overlay" id="import-article-overlay" style="z-index:80;">
   <div class="sheet">
     <div class="sheet-handle"></div>
@@ -1360,7 +1360,7 @@ body.has-bg-img #custom-bg-scrim{opacity:var(--bg-opacity);}
     <div id="imp-pane-image">
       <div class="imp-drop-box" data-action="imp-pick-images">
         📷 点击选择 1 张或多张文章截图（支持按页拼接）
-        <div style="font-size:11.5px;font-weight:500;color:var(--text-2);margin-top:3px;">多张长文截图可依次添加，识别后支持 AI 校对断行与补全残缺</div>
+        <div style="font-size:11.5px;font-weight:500;color:var(--text-2);margin-top:3px;">多张长文截图可依次添加，识别后自动用 AI 校对断行与补全残缺</div>
       </div>
       <input type="file" id="imp-img-input" accept="image/*" multiple style="display:none;">
       <div class="imp-thumb-row" id="imp-thumb-row"></div>
@@ -1382,10 +1382,7 @@ body.has-bg-img #custom-bg-scrim{opacity:var(--bg-opacity);}
         <input type="password" id="imp-vis-key" class="text-input" style="padding:7px 9px;font-size:12.5px;margin-top:6px;" placeholder="视觉 API Key（留空则尝试复用主 AI 密钥）">
       </div>
 
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap;">
-        <label style="font-size:12.5px;color:var(--text-2);display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
-          <input type="checkbox" id="imp-auto-polish" checked> 识别后用 DeepSeek 自动拼接校对与补全残缺
-        </label>
+      <div style="display:flex;justify-content:flex-end;margin-top:10px;">
         <button type="button" class="pill-btn primary" id="imp-run-ocr-btn" data-action="imp-run-ocr">🔍 开始识别提取</button>
       </div>
     </div>
@@ -1394,7 +1391,7 @@ body.has-bg-img #custom-bg-scrim{opacity:var(--bg-opacity);}
     <div id="imp-pane-file" style="display:none;">
       <div class="imp-drop-box" data-action="imp-pick-file">
         📄 点击选择平时上课的文件
-        <div style="font-size:11.5px;font-weight:500;color:var(--text-2);margin-top:3px;">支持 Word (.docx)、纯文本 (.txt)、Markdown (.md)、网页 (.html) 及文本型 PDF (.pdf)</div>
+        <div style="font-size:11.5px;font-weight:500;color:var(--text-2);margin-top:3px;">支持 Word (.docx)、纯文本 (.txt)、Markdown (.md)、网页 (.html) 及文本型 PDF (.pdf) · 导入后自动 AI 优化排版与分段</div>
       </div>
       <input type="file" id="imp-doc-input" accept=".txt,.md,.html,.htm,.docx,.pdf" style="display:none;">
       <div id="imp-file-meta" style="font-size:12.5px;color:var(--text-2);margin-top:8px;"></div>
@@ -1402,9 +1399,20 @@ body.has-bg-img #custom-bg-scrim{opacity:var(--bg-opacity);}
 
     <!-- MODE C: PASTE -->
     <div id="imp-pane-paste" style="display:none;">
-      <div style="font-size:12.5px;color:var(--text-2);line-height:1.55;margin-bottom:6px;">
-        直接把复制的英文课件、外刊或讲义粘贴到下方正文框即可。段落之间用空行分隔，也可以点「✨ AI 整理与补全」自动分段并生成标题。
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <div style="font-size:12.5px;color:var(--text-2);line-height:1.5;flex:1;min-width:180px;">
+          直接一键复制网页、课件或 PDF 内容粘贴到下方，会自动调用 API 清理乱码/断行并重新分段。
+        </div>
+        <button type="button" class="pill-btn sm soft" data-action="imp-paste-clipboard">📋 一键读取剪贴板</button>
       </div>
+    </div>
+
+    <!-- UNIVERSAL AI AUTO-OPTIMIZE SWITCH -->
+    <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:8px 11px;margin-top:9px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+      <label style="font-size:12.5px;color:var(--text);font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+        <input type="checkbox" id="imp-auto-polish" checked> ✨ 自动调用 API 优化格式、清理杂讯与智能分段
+      </label>
+      <span style="font-size:11.5px;color:var(--text-3);">支持长文自动分段处理</span>
     </div>
 
     <div id="imp-status" style="font-size:12.5px;color:var(--accent-text);margin-top:8px;min-height:18px;font-weight:600;"></div>
@@ -1413,19 +1421,22 @@ body.has-bg-img #custom-bg-scrim{opacity:var(--bg-opacity);}
     <div style="border-top:1px solid var(--border);margin-top:10px;padding-top:10px;">
       <div class="sec-row" style="margin:0 0 6px;">
         <span class="sec-mini" style="margin:0;">文章内容确认与微调</span>
-        <button type="button" class="pill-btn sm soft" id="imp-ai-polish-btn" data-action="imp-ai-polish">✨ AI 整理、补全与生成标题</button>
+        <div class="btn-row">
+          <button type="button" class="pill-btn sm" id="imp-revert-btn" data-action="imp-revert-raw" style="display:none;">↩ 还原原文</button>
+          <button type="button" class="pill-btn sm soft" id="imp-ai-polish-btn" data-action="imp-ai-polish">✨ AI 优化格式与段落</button>
+        </div>
       </div>
-      <input type="text" id="imp-title" class="text-input" style="margin-bottom:7px;font-weight:700;" placeholder="英文标题（留空则自动从首句提取）">
+      <input type="text" id="imp-title" class="text-input" style="margin-bottom:7px;font-weight:700;" placeholder="英文标题（留空则自动提取/生成）">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:7px;">
-        <input type="text" id="imp-cn" class="text-input" style="font-size:13px;" placeholder="中文标题（选填）">
+        <input type="text" id="imp-cn" class="text-input" style="font-size:13px;" placeholder="中文标题（选填，AI 可自动生成）">
         <input type="text" id="imp-source" class="text-input" style="font-size:13px;" placeholder="课程/来源（如：大学英语课）">
       </div>
-      <textarea id="imp-body" class="text-area" style="min-height:145px;font-family:var(--en-font);font-size:14.5px;" placeholder="识别或导入的英文正文将显示在这里，你可以自由删改、补全残缺句子。段落之间请用空行隔开..."></textarea>
+      <textarea id="imp-body" class="text-area" style="min-height:145px;font-family:var(--en-font);font-size:14.5px;" placeholder="粘贴或导入的英文正文将显示在这里。即使一键复制很乱、没有分段或夹杂断行，都会通过 API 自动优化排版..."></textarea>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;">
         <span id="imp-wc-hint" style="font-size:12px;color:var(--text-3);">0 词 · 0 段</span>
         <div class="btn-row">
           <button type="button" class="pill-btn" data-action="close-overlay">取消</button>
-          <button type="button" class="pill-btn primary" data-action="imp-save-article">✓ 保存到「导入」</button>
+          <button type="button" class="pill-btn primary" id="imp-save-btn" data-action="imp-save-article">✓ 保存到「导入」</button>
         </div>
       </div>
     </div>
@@ -1537,6 +1548,9 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
   let impMode = 'image';
   let impOcrEngine = 'vision';
   let impImages = [];
+  let impPolished = false;
+  let impRawBackup = '';
+  let impBusy = false;
   let sprintFeedback = null; // { ok, msg, correctAnswer, fullSentence, userTyped }
   let sprintHintLevel = 0;
   let sprintCurOpts = null;
@@ -4747,6 +4761,10 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
     document.getElementById('imp-body').value = editObj ? (editObj.ps || []).join('\n\n') : '';
     document.getElementById('imp-status').textContent = '';
     document.getElementById('imp-file-meta').textContent = '';
+    impPolished = !!editObj;
+    impRawBackup = '';
+    const rvBtn = document.getElementById('imp-revert-btn');
+    if (rvBtn) rvBtn.style.display = 'none';
 
     const vc = state.visionCfg || {};
     document.getElementById('imp-vis-url').value = vc.url || '';
@@ -4895,22 +4913,185 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
     return chunks.join('\n\n').trim();
   }
 
-  async function polishImportedWithDeepSeek(rawText, isFromScreenshot){
-    const reply = await callDeepSeek([
-      {
-        role: 'system',
-        content: `你是专业的英文课程编辑与精读助手。请对用户导入的英文学习材料${isFromScreenshot ? '（来自多张截图 OCR 提取，可能存在断行、连字符拆分、轻微识别错字、相邻页重复行或边缘残缺）' : ''}进行整理：
-1. 修复断行、错误连字符与明显识别错字，合并重复行，合理分段；
-2. 忠实保留原文内容，如截图首尾存在极少残缺词句，可根据语境自然补全或平滑衔接；
-3. 提取或拟定准确的英文标题（title）与中文标题（cn）。
-只返回严格 JSON 对象（不要 Markdown 代码块）：{"title":"English Title","cn":"中文标题","ps":["para1","para2",...]}`
-      },
-      { role: 'user', content: rawText.slice(0, 12000) }
-    ]);
-    const cleaned = reply.replace(/```json|```/gi, '').trim();
-    const obj = JSON.parse(cleaned);
-    if (!obj || !Array.isArray(obj.ps) || !obj.ps.length) throw new Error('AI 整理返回格式异常');
-    return obj;
+  function localCleanImportedText(raw){
+    let t = String(raw || '').replace(/\r\n?/g, '\n').replace(/[\u200B-\u200D\uFEFF]/g, '');
+    // Rejoin hyphenated line breaks like "technol-\nogy" -> "technology"
+    t = t.replace(/([A-Za-z])-\s*\n\s*([a-z])/g, '$1$2');
+    // Split into rough blocks by blank lines; within each block merge broken mid-sentence wraps
+    const blocks = t.split(/\n{2,}/).map(b => {
+      const lines = b.split('\n').map(l => l.trim()).filter(Boolean);
+      if (!lines.length) return '';
+      let merged = '';
+      for (let i = 0; i < lines.length; i++) {
+        const cur = lines[i];
+        if (!merged) { merged = cur; continue; }
+        // If previous line ended with sentence punctuation and next starts with capital & previous was long enough, keep paragraph break
+        const prevEnded = /[.!?"'”’]$/.test(merged);
+        const curStartsCap = /^[A-Z“"'\(]/.test(cur);
+        if (prevEnded && curStartsCap && merged.length > 260) {
+          merged += '\n\n' + cur;
+        } else {
+          merged += ' ' + cur;
+        }
+      }
+      return merged.replace(/[ \t]{2,}/g, ' ').trim();
+    }).filter(Boolean);
+    return blocks.join('\n\n');
+  }
+
+  function safeParseJsonObject(str){
+    const cleaned = String(str || '').replace(/```json|```/gi, '').trim();
+    try { return JSON.parse(cleaned); } catch(e) {}
+    const s = cleaned.indexOf('{');
+    const e = cleaned.lastIndexOf('}');
+    if (s >= 0 && e > s) {
+      return JSON.parse(cleaned.slice(s, e + 1));
+    }
+    throw new Error('AI 返回格式无法解析');
+  }
+
+  function splitTextForAiChunks(text, maxChars){
+    const clean = localCleanImportedText(text);
+    if (clean.length <= maxChars) return [clean];
+    const chunks = [];
+    const paras = clean.split(/\n{2,}/);
+    let buf = '';
+    for (const p of paras) {
+      if (p.length > maxChars) {
+        if (buf) { chunks.push(buf); buf = ''; }
+        // Split giant wall of text by sentence boundaries
+        const sents = p.match(/[^.!?]+[.!?]+[\])"'”’]*|[^.!?]+$/g) || [p];
+        let sbuf = '';
+        for (const s of sents) {
+          if ((sbuf + ' ' + s).length > maxChars && sbuf) {
+            chunks.push(sbuf.trim());
+            sbuf = s;
+          } else {
+            sbuf = sbuf ? (sbuf + ' ' + s) : s;
+          }
+        }
+        if (sbuf.trim()) chunks.push(sbuf.trim());
+      } else if ((buf + '\n\n' + p).length > maxChars && buf) {
+        chunks.push(buf);
+        buf = p;
+      } else {
+        buf = buf ? (buf + '\n\n' + p) : p;
+      }
+    }
+    if (buf) chunks.push(buf);
+    return chunks;
+  }
+
+  async function polishImportedWithDeepSeek(rawText, sourceKind, onProgress){
+    const chunks = splitTextForAiChunks(rawText, 5200);
+    const kindDesc = sourceKind === 'image'
+      ? '来自多张截图 OCR 提取，可能存在断行、连字符拆分、识别错字、相邻页重复行或边缘残缺'
+      : (sourceKind === 'file'
+        ? '来自用户上传的课程文档（Word/TXT/MD/PDF/HTML），可能存在断行错乱、页眉页脚、编号杂乱或整篇未分段'
+        : '来自用户一键复制粘贴的网页/课件/讲义内容，可能存在断行混乱、整段粘连、网页按钮/广告/分享提示、页码或多余空格');
+
+    const allPs = [];
+    let finalTitle = '';
+    let finalCn = '';
+
+    for (let i = 0; i < chunks.length; i++) {
+      if (typeof onProgress === 'function') {
+        onProgress(chunks.length > 1
+          ? `✨ DeepSeek 正在优化格式与段落（第 ${i+1}/${chunks.length} 部分）...`
+          : '✨ DeepSeek 正在优化格式、清理杂讯、重新分段并生成标题...');
+      }
+      const isFirst = (i === 0);
+      const sysPrompt = isFirst
+        ? `你是专业的英文外刊排版编辑与精读助手。用户导入了一篇英文学习材料（${kindDesc}）。请你严格按以下规则进行格式与段落优化：
+1. 【清理杂讯】去除网页/文档复制带入的无关杂讯（如 Share、Subscribe、Read more、Advertisement、页码、页眉页脚、乱码符号、多余空格与重复行）；
+2. 【修复断行与粘连】把被异常折断的句子无缝合并，修复行尾连字符拆分（如 tech- nology）与明显 OCR 错字；
+3. 【科学分段】根据语义与英语文章逻辑将正文划分为清晰、阅读舒适的自然段落（切勿把整篇挤成一大段，也不要把同一句话拆成多段）；
+4. 【忠实原文】完整保留所有有效英文正文，绝不删减或改写为摘要；${sourceKind === 'image' ? '仅对截图边缘极少残缺词句做自然衔接补全；' : ''}
+5. 【提取标题】提取或拟定准确的英文标题（title）与中文标题（cn）。
+只返回严格 JSON 对象（不要 Markdown 代码块或多余说明）：{"title":"English Title","cn":"中文标题","ps":["para1","para2",...]}`
+        : `你是专业的英文外刊排版编辑。以下是一篇长英文材料的第 ${i+1}/${chunks.length} 部分（${kindDesc}）。请清理复制杂讯、修复断行与连字符、按语义合理划分为自然段落，忠实保留全部有效英文正文不缩减。
+只返回严格 JSON 对象（不要 Markdown 代码块）：{"ps":["para1","para2",...]}`;
+
+      const reply = await callDeepSeek([
+        { role: 'system', content: sysPrompt },
+        { role: 'user', content: chunks[i] }
+      ]);
+      const obj = safeParseJsonObject(reply);
+      if (!obj || !Array.isArray(obj.ps) || !obj.ps.length) {
+        throw new Error(`第 ${i+1} 部分 AI 排版返回格式异常`);
+      }
+      if (isFirst) {
+        finalTitle = (obj.title || '').trim();
+        finalCn = (obj.cn || '').trim();
+      }
+      obj.ps.forEach(p => {
+        const s = String(p || '').replace(/\s+/g, ' ').trim();
+        if (s) allPs.push(s);
+      });
+    }
+    return { title: finalTitle, cn: finalCn, ps: allPs };
+  }
+
+  async function runImportAiOptimize(sourceKind, isAutoTrigger){
+    const bodyEl = document.getElementById('imp-body');
+    const raw = (bodyEl?.value || '').trim();
+    if (!raw) {
+      if (!isAutoTrigger) toast('请先导入或粘贴英文正文');
+      return false;
+    }
+    const st = document.getElementById('imp-status');
+    const aiBtn = document.getElementById('imp-ai-polish-btn');
+
+    // If no DeepSeek API key configured: apply smart local formatting fallback on auto-trigger
+    if (!state.aiKey || !state.aiKey.trim()) {
+      const locallyCleaned = localCleanImportedText(raw);
+      if (locallyCleaned && locallyCleaned !== raw) {
+        impRawBackup = raw;
+        bodyEl.value = locallyCleaned;
+        updateImpWordCount();
+        const rvBtn = document.getElementById('imp-revert-btn');
+        if (rvBtn) rvBtn.style.display = 'inline-flex';
+      }
+      if (isAutoTrigger) {
+        if (st) st.textContent = '✓ 已完成基础断行整理（前往「我的 → AI 引擎」配置 DeepSeek API 后可启用智能分段与杂讯清理）';
+      } else {
+        if (st) st.textContent = '⚠️ 请先在「我的 → AI 引擎设置」配置 DeepSeek API Key，才能使用 AI 智能排版优化';
+        toast('请先配置 DeepSeek API Key');
+      }
+      return false;
+    }
+
+    if (impBusy) return false;
+    impBusy = true;
+    if (aiBtn) { aiBtn.disabled = true; aiBtn.textContent = 'AI 优化中...'; }
+    try {
+      const prevRaw = raw;
+      const obj = await polishImportedWithDeepSeek(raw, sourceKind || impMode, (msg) => {
+        if (st) st.textContent = msg;
+      });
+      impRawBackup = prevRaw;
+      if (obj.title && (!document.getElementById('imp-title').value.trim() || !isAutoTrigger)) {
+        document.getElementById('imp-title').value = obj.title;
+      }
+      if (obj.cn && (!document.getElementById('imp-cn').value.trim() || !isAutoTrigger)) {
+        document.getElementById('imp-cn').value = obj.cn;
+      }
+      bodyEl.value = obj.ps.join('\n\n');
+      impPolished = true;
+      updateImpWordCount();
+      const rvBtn = document.getElementById('imp-revert-btn');
+      if (rvBtn) rvBtn.style.display = 'inline-flex';
+      if (st) st.textContent = `✓ 已通过 DeepSeek API 完成格式清理与智能分段（共 ${obj.ps.length} 段），确认无误后点击「保存到导入」`;
+      if (!isAutoTrigger) toast('格式与段落已优化 ✓');
+      return true;
+    } catch(err) {
+      if (st) st.textContent = `⚠️ AI 排版优化失败（${err.message}），已保留原文，可手动微调或重试`;
+      if (!isAutoTrigger) toast('AI 优化失败：' + err.message);
+      return false;
+    } finally {
+      impBusy = false;
+      if (aiBtn) { aiBtn.disabled = false; aiBtn.textContent = '✨ AI 优化格式与段落'; }
+    }
   }
 
   function openTopicEditorSheet(tid){
@@ -5715,19 +5896,10 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
         }
         updateImpWordCount();
 
+        impPolished = false;
         const autoPolish = document.getElementById('imp-auto-polish')?.checked;
-        if (autoPolish && state.aiKey && state.aiKey.trim()) {
-          if (st) st.textContent = '识别完成，正在用 DeepSeek 智能拼接校对、补全残缺并生成标题...';
-          try {
-            const obj = await polishImportedWithDeepSeek(merged, true);
-            if (obj.title && !document.getElementById('imp-title').value.trim()) document.getElementById('imp-title').value = obj.title;
-            if (obj.cn && !document.getElementById('imp-cn').value.trim()) document.getElementById('imp-cn').value = obj.cn;
-            document.getElementById('imp-body').value = obj.ps.join('\n\n');
-            updateImpWordCount();
-            if (st) st.textContent = `✓ 已完成 ${impImages.length} 张截图识别与 AI 校对补全，检查后点击「保存到导入」`;
-          } catch(pe) {
-            if (st) st.textContent = `✓ 已完成原始文字提取（AI 校对跳过：${pe.message}），可直接微调保存`;
-          }
+        if (autoPolish) {
+          await runImportAiOptimize('image', true);
         } else {
           if (st) st.textContent = `✓ 已完成 ${impImages.length} 张截图文字提取，可微调后点击「保存到导入」`;
         }
@@ -5739,31 +5911,58 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
       }
       return;
     }
-    if (act === 'imp-ai-polish') {
-      const raw = (document.getElementById('imp-body')?.value || '').trim();
-      if (!raw) { toast('请先导入或粘贴英文正文'); return; }
-      const st = document.getElementById('imp-status');
-      el.disabled = true; el.textContent = '整理中...';
-      if (st) st.textContent = '✨ DeepSeek 正在校对断行、补全残缺并生成中英标题...';
+    if (act === 'imp-paste-clipboard') {
       try {
-        const obj = await polishImportedWithDeepSeek(raw, impMode === 'image');
-        if (obj.title) document.getElementById('imp-title').value = obj.title;
-        if (obj.cn) document.getElementById('imp-cn').value = obj.cn;
-        document.getElementById('imp-body').value = obj.ps.join('\n\n');
+        if (!navigator.clipboard || !navigator.clipboard.readText) throw new Error('浏览器不支持一键读取剪贴板');
+        const clip = (await navigator.clipboard.readText() || '').trim();
+        if (!clip) { toast('剪贴板是空的，请先复制文章内容'); return; }
+        document.getElementById('imp-body').value = clip;
+        impPolished = false;
         updateImpWordCount();
-        if (st) st.textContent = '✓ AI 整理完成，确认无误后点击「保存到导入」';
-        toast('整理与补全完成 ✓');
+        const autoPolish = document.getElementById('imp-auto-polish')?.checked;
+        if (autoPolish) {
+          await runImportAiOptimize('paste', true);
+        } else {
+          toast('已粘贴剪贴板内容 ✓');
+        }
       } catch(err) {
-        if (st) st.textContent = '⚠️ ' + err.message;
-        toast(err.message);
-      } finally {
-        el.disabled = false; el.textContent = '✨ AI 整理、补全与生成标题';
+        toast('请直接在下方输入框长按粘贴内容');
+        document.getElementById('imp-body')?.focus();
       }
       return;
     }
+    if (act === 'imp-revert-raw') {
+      if (!impRawBackup) return;
+      document.getElementById('imp-body').value = impRawBackup;
+      impPolished = false;
+      updateImpWordCount();
+      const rvBtn = document.getElementById('imp-revert-btn');
+      if (rvBtn) rvBtn.style.display = 'none';
+      const st = document.getElementById('imp-status');
+      if (st) st.textContent = '已还原为优化前的原始文本';
+      toast('已还原原文');
+      return;
+    }
+    if (act === 'imp-ai-polish') {
+      await runImportAiOptimize(impMode, false);
+      return;
+    }
     if (act === 'imp-save-article') {
-      const bodyRaw = (document.getElementById('imp-body')?.value || '').replace(/\r/g, '').trim();
+      const saveBtn = document.getElementById('imp-save-btn');
+      let bodyRaw = (document.getElementById('imp-body')?.value || '').replace(/\r/g, '').trim();
       if (!bodyRaw) { toast('请先输入或提取文章正文'); return; }
+
+      // If auto-optimize is checked and current text has not been AI-polished yet, optimize automatically before saving!
+      const autoPolish = document.getElementById('imp-auto-polish')?.checked;
+      if (autoPolish && !impPolished && state.aiKey && state.aiKey.trim() && !impBusy) {
+        if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'AI 优化保存中...'; }
+        await runImportAiOptimize(impMode, true);
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '✓ 保存到「导入」'; }
+        bodyRaw = (document.getElementById('imp-body')?.value || '').replace(/\r/g, '').trim();
+      } else if (autoPolish && !impPolished) {
+        bodyRaw = localCleanImportedText(bodyRaw);
+      }
+
       const ps = bodyRaw.split(/\n{2,}/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
       if (!ps.length) { toast('文章正文不能为空'); return; }
       let title = (document.getElementById('imp-title')?.value || '').trim();
@@ -5794,7 +5993,7 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
       currentSub = 'import';
       document.querySelectorAll('[data-action="subtab"]').forEach(b => b.classList.toggle('active', b.dataset.sub === 'import'));
       renderArticles();
-      toast(editId ? '导入文章已更新 ✓' : '已保存到「导入」，点击即可开始精读 ✓');
+      toast(editId ? '导入文章已更新 ✓' : '已优化并保存到「导入」，点击即可开始精读 ✓');
       return;
     }
 
@@ -6124,7 +6323,22 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
   });
 
   // Restore Backup
-  document.getElementById('imp-body').addEventListener('input', updateImpWordCount);
+  document.getElementById('imp-body').addEventListener('input', () => {
+    impPolished = false;
+    updateImpWordCount();
+  });
+
+  document.getElementById('imp-body').addEventListener('paste', () => {
+    impPolished = false;
+    setTimeout(() => {
+      updateImpWordCount();
+      const autoPolish = document.getElementById('imp-auto-polish')?.checked;
+      const val = (document.getElementById('imp-body')?.value || '').trim();
+      if (autoPolish && val.length >= 60 && !impBusy) {
+        runImportAiOptimize('paste', true);
+      }
+    }, 120);
+  });
 
   document.getElementById('imp-img-input').addEventListener('change', async (e) => {
     const files = Array.from(e.target.files || []);
@@ -6176,8 +6390,14 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
       if (!document.getElementById('imp-title').value.trim()) document.getElementById('imp-title').value = baseName;
       if (!document.getElementById('imp-source').value.trim()) document.getElementById('imp-source').value = '上课文件 · ' + ext.toUpperCase();
       document.getElementById('imp-body').value = text;
+      impPolished = false;
       updateImpWordCount();
-      if (st) st.textContent = `✓ 已成功提取文件内容，可微调或点击「✨ AI 整理」后保存`;
+      const autoPolish = document.getElementById('imp-auto-polish')?.checked;
+      if (autoPolish) {
+        await runImportAiOptimize('file', true);
+      } else if (st) {
+        st.textContent = `✓ 已成功提取文件内容，可微调或点击「✨ AI 优化格式与段落」后保存`;
+      }
     } catch(err) {
       if (st) st.textContent = '⚠️ ' + err.message;
       toast(err.message);
