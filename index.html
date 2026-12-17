@@ -836,6 +836,67 @@ body.has-bg-img #custom-bg-scrim{opacity:var(--bg-opacity);}
 .tag-chip.t-import{background:rgba(13,148,136,0.12);color:#0F766E;}
 [data-theme="dark"] .tag-chip.t-import{background:rgba(45,212,191,0.18);color:#5EEAD4;}
 
+
+/* v11 Sprint Mode (Micro-SRS 4-Stage Engine) */
+.sprint-hero{
+  background:var(--surface);border:1px solid var(--border);border-radius:20px;
+  padding:16px;box-shadow:var(--shadow-card);margin:10px 0 12px;
+}
+.sprint-stage-bar{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px;}
+.sprint-stage-chip{
+  font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:8px;
+  background:var(--surface-2);color:var(--text-2);border:1px solid var(--border);
+}
+.sprint-stage-chip.active{background:var(--accent);color:var(--accent-fg);border-color:var(--accent-border);}
+.sprint-stage-chip.done{background:var(--ok-soft);color:var(--ok);border-color:transparent;}
+
+.sprint-breakdown{
+  background:var(--surface-2);border:1px solid var(--border);border-radius:13px;
+  padding:10px 12px;margin:10px 0;font-size:12.5px;line-height:1.65;color:var(--text-2);
+}
+.sprint-preset-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+
+.sprint-cloze-box{
+  font-family:var(--en-font);font-size:17.5px;line-height:1.72;color:var(--text);
+  background:var(--surface-2);border-left:3.5px solid var(--accent-text);
+  border-radius:12px;padding:12px 14px;margin:10px 0;text-align:left;
+}
+.sprint-cloze-box mark{
+  background:var(--accent-soft);color:var(--accent-text);font-weight:700;
+  padding:1px 5px;border-radius:6px;
+}
+.sprint-blank{
+  display:inline-block;min-width:74px;text-align:center;font-weight:800;
+  color:var(--accent-text);border-bottom:2.5px solid var(--accent-text);
+  padding:0 6px;margin:0 2px;letter-spacing:0.04em;
+}
+.sprint-trap-badge{
+  display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;
+  padding:4px 10px;border-radius:999px;background:var(--warn-soft);color:var(--warn);
+  margin:4px 0 6px;
+}
+.sprint-spell-row{display:flex;gap:8px;margin-top:10px;}
+.sprint-spell-input{
+  flex:1;min-width:0;border:2px solid var(--border);background:var(--bg);color:var(--text);
+  border-radius:13px;padding:11px 13px;font-family:var(--en-font);font-size:18px;font-weight:700;
+  outline:none;letter-spacing:0.02em;
+}
+.sprint-spell-input:focus{border-color:var(--accent-text);}
+.sprint-hint-bar{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;font-weight:700;
+  color:var(--accent-text);background:var(--accent-soft);border-radius:10px;
+  padding:7px 11px;margin-top:8px;text-align:center;letter-spacing:0.1em;
+}
+.sprint-fb-card{
+  border-radius:14px;padding:12px 14px;margin-top:10px;font-size:13.5px;line-height:1.65;
+}
+.sprint-fb-card.ok{background:var(--ok-soft);color:var(--text);border:1px solid var(--ok);}
+.sprint-fb-card.bad{background:var(--danger-soft);color:var(--text);border:1px solid var(--danger);}
+.sprint-stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;}
+.sprint-stat-item{background:var(--surface-2);border-radius:13px;padding:11px 8px;text-align:center;}
+.sprint-stat-val{font-size:20px;font-weight:800;color:var(--accent-text);}
+.sprint-stat-lbl{font-size:11.5px;color:var(--text-3);margin-top:2px;}
+
 </style>
 </head>
 <body>
@@ -908,7 +969,8 @@ body.has-bg-img #custom-bg-scrim{opacity:var(--bg-opacity);}
   <section class="view" id="view-vocab">
     <div class="sec-row">
       <div class="seg-tabs" style="margin-bottom:0;">
-        <button type="button" class="seg-tab active" data-action="vtab" data-vtab="flash">今日闪卡</button>
+        <button type="button" class="seg-tab active" data-action="vtab" data-vtab="flash">闪卡模式</button>
+        <button type="button" class="seg-tab" data-action="vtab" data-vtab="sprint">冲刺模式</button>
         <button type="button" class="seg-tab" data-action="vtab" data-vtab="mine">生词本</button>
         <button type="button" class="seg-tab" data-action="vtab" data-vtab="cet">万词词库</button>
       </div>
@@ -1430,6 +1492,10 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
     userTopics: null,   // editable featured topics list (initialized with Optics & Medicine defaults)
     importedArticles: [], // user imported articles (screenshots / course files / pasted text)
     visionCfg: { url:'', model:'', key:'' },
+    sprintN: 20,        // 10..50 slider count for Sprint Mode
+    sprintSeen: {},     // lowerWord -> { at, wrong } (non-repeating history)
+    sprintStats: { rounds: 0, totalMastered: 0 },
+    sprintSession: null,
     recRound: 0
   };
 
@@ -1471,6 +1537,9 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
   let impMode = 'image';
   let impOcrEngine = 'vision';
   let impImages = [];
+  let sprintFeedback = null; // { ok, msg, correctAnswer, fullSentence, userTyped }
+  let sprintHintLevel = 0;
+  let sprintCurOpts = null;
   let pageWordCounter = 0;
 
   // Practice state
@@ -1576,6 +1645,9 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
       if (!Array.isArray(merged.userTopics)) merged.userTopics = JSON.parse(JSON.stringify(DEFAULT_USER_TOPICS));
       if (!Array.isArray(merged.importedArticles)) merged.importedArticles = [];
       if (!merged.visionCfg || typeof merged.visionCfg !== 'object') merged.visionCfg = {url:'', model:'', key:''};
+      if (typeof merged.sprintN !== 'number' || merged.sprintN < 10 || merged.sprintN > 50) merged.sprintN = 20;
+      if (!merged.sprintSeen || typeof merged.sprintSeen !== 'object') merged.sprintSeen = {};
+      if (!merged.sprintStats || typeof merged.sprintStats !== 'object') merged.sprintStats = {rounds:0, totalMastered:0};
       return merged;
     } catch(e){ return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
   }
@@ -2181,14 +2253,27 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
       return state.srs.daily;
     }
 
+    const isUnstudiedAutoWord = (e) => {
+      if (!e) return false;
+      if (e.unstudied) return true;
+      return (e.stage || 0) === 0 && !e.fromReading && !e.fromSprint && !e.lastReviewedAt && (e.lapses || 0) === 0;
+    };
+
     const queue = [];
     const seen = new Set();
     let dueCount = 0;
 
     if (!forceExtraNew) {
+      // Auto-prune any untouched auto-picked words left over from previous scope switches
+      Object.keys(state.srs.words).forEach(k => {
+        if (isUnstudiedAutoWord(state.srs.words[k])) {
+          delete state.srs.words[k];
+        }
+      });
+
       const dueEntries = Object.keys(state.srs.words)
         .map(k => ({key: k, ...state.srs.words[k]}))
-        .filter(e => (e.nextReview || today) <= today)
+        .filter(e => !isUnstudiedAutoWord(e) && (e.nextReview || today) <= today)
         .sort((a, b) => (b.fromReading ? 1 : 0) - (a.fromReading ? 1 : 0) || (a.stage - b.stage));
 
       for (const e of dueEntries) {
@@ -2220,6 +2305,7 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
         stage: 0,
         nextReview: today,
         lapses: 0,
+        unstudied: true,
         fromReading: vObj.tier === 'custom',
         addedAt: Date.now()
       };
@@ -3570,6 +3656,631 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
   }
 
   // ========= VIEW 3: VOCABULARY (12,000+ BANK + EBBINGHAUS + 2-ROUND 6-CHOICE QUIZ) =========
+  // ========= MICRO-SRS 4-STAGE WORD SPRINT ENGINE =========
+  const CET_KEY_SET = new Set(CET_KEYS);
+
+  function findArticleSentenceForWord(wordLower){
+    const re = new RegExp('\\b' + wordLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:s|es|ed|ing|d|ly|er|est)?\\b', 'i');
+    const pool = allArticles();
+    for (let i = 0; i < pool.length; i++) {
+      const ps = pool[i].ps || [];
+      for (let j = 0; j < ps.length; j++) {
+        if (!re.test(ps[j])) continue;
+        const sents = ps[j].match(/[^.!?]+[.!?]+/g) || [ps[j]];
+        for (const s of sents) {
+          const clean = s.replace(/\s+/g, ' ').trim();
+          if (clean.length >= 28 && clean.length <= 210 && re.test(clean)) return clean;
+        }
+      }
+    }
+    return '';
+  }
+
+  function extractSentenceCloze(word, rawSentence){
+    const base = String(word || '').trim();
+    const baseLow = base.toLowerCase();
+    let sent = String(rawSentence || '').replace(/\s+/g, ' ').trim();
+    if (!sent || sent.length < 12) {
+      sent = findArticleSentenceForWord(baseLow) || `In academic writing, the term ${base} is frequently used to express a precise concept.`;
+    }
+
+    // Build stem patterns to detect exact word or inflected/tense form in the sentence
+    const stems = [baseLow];
+    if (baseLow.length >= 4 && baseLow.endsWith('e')) stems.push(baseLow.slice(0, -1));
+    if (baseLow.length >= 4 && baseLow.endsWith('y')) stems.push(baseLow.slice(0, -1) + 'i');
+    if (baseLow.length >= 4) stems.push(baseLow.slice(0, -1));
+
+    let matched = null;
+    // 1. Exact case-insensitive word match first
+    const exactRe = new RegExp('\\b(' + baseLow.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')\\b', 'i');
+    let m = exactRe.exec(sent);
+    if (m) {
+      matched = { token: m[1], index: m.index };
+    } else {
+      // 2. Inflected / tense / plural / participle match
+      for (const st of stems) {
+        if (st.length < 3) continue;
+        const infRe = new RegExp('\\b(' + st.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[a-z]{1,5})\\b', 'i');
+        const m2 = infRe.exec(sent);
+        if (m2) { matched = { token: m2[1], index: m2.index }; break; }
+      }
+    }
+
+    if (!matched) {
+      // Fallback sentence guaranteed to contain the target word
+      sent = `Careful readers often encounter the word ${base} in CET-6 passages and academic articles.`;
+      const m3 = exactRe.exec(sent);
+      matched = m3 ? { token: m3[1], index: m3.index } : { token: base, index: sent.indexOf(base) };
+    }
+
+    const tok = matched.token;
+    const before = sent.slice(0, matched.index);
+    const after = sent.slice(matched.index + tok.length);
+    const blankHtml = `${esc(before)}<span class="sprint-blank">________</span>${esc(after)}`;
+    const markHtml = `${esc(before)}<mark>${esc(tok)}</mark>${esc(after)}`;
+    const isTrap = tok.toLowerCase() !== baseLow;
+
+    return {
+      rawSentence: sent,
+      blankHtml,
+      markHtml,
+      answer: tok,
+      isTrap,
+      trapHint: isTrap ? `⚠️ 时态/变形陷阱（原形：${base}）` : ''
+    };
+  }
+
+  // Smart Ebbinghaus-Synced Sprint Recommendation Algorithm
+  // Unified with Flashcard Mode via state.srs.words[k].nextReview & stage:
+  // - Words recently studied/sprinted and NOT yet due (nextReview > today) are in cooling period -> NOT repeated
+  // - Words that HAVE reached their Ebbinghaus review date (nextReview <= today) -> reasonably repeated as 「到期巩固复习」(capped at ~35% of n)
+  // - Remaining slots filled by: 生词本 -> 已学六级重点 -> 其他已学生词 -> 六级核心新词
+  function buildSprintBatch(n){
+    const targetN = Math.max(10, Math.min(50, parseInt(n, 10) || 20));
+    const today = todayStr(0);
+    const seen = state.sprintSeen || {};
+    const srsMap = state.srs?.words || {};
+    const picked = [];
+    const pickedSet = new Set();
+    const breakdown = { fromDueReview: 0, fromSaved: 0, fromLearnedCet: 0, fromOtherLearned: 0, fromCetNew: 0 };
+
+    const isCooling = (k) => {
+      const s = srsMap[k];
+      if (s && s.nextReview) return s.nextReview > today;
+      // Fallback for legacy sprintSeen entries without srs.words nextReview
+      if (seen[k] && seen[k].at) return (Date.now() - seen[k].at) < 86400000;
+      return false;
+    };
+
+    const addCand = (rawKey, origin, customSentence, allowReviewed) => {
+      if (picked.length >= targetN) return false;
+      const k = String(rawKey || '').toLowerCase().trim();
+      if (!k || pickedSet.has(k)) return false;
+      if (!allowReviewed && seen[k]) return false;
+      if (isCooling(k)) return false;
+      const entry = getVocabEntryByKey(k);
+      if (!entry || isUnlistedDef(entry.zh)) return false;
+      pickedSet.add(k);
+      const cloze = extractSentenceCloze(entry.word, customSentence || entry.ex);
+      picked.push({
+        key: k,
+        word: entry.word,
+        phon: entry.phon || resolvePhonetic(entry.word).phon,
+        pos: entry.pos || '',
+        zh: entry.zh,
+        en: entry.en || '',
+        origin,
+        stage: 1, // 1:初识 2:词义速辨 3:原句选词 4:原句手打与变形
+        wrongCount: 0,
+        mastered: false,
+        ...cloze
+      });
+      return true;
+    };
+
+    // Priority 1: Due Ebbinghaus Consolidation Review (到期巩固复习, capped at 35% of targetN so every sprint stays balanced)
+    const reviewCap = Math.max(3, Math.floor(targetN * 0.35));
+    const dueSprintList = Object.keys(srsMap)
+      .map(k => ({ key: k, ...srsMap[k] }))
+      .filter(w => w && w.word && (w.nextReview || today) <= today && (seen[w.key] || w.fromSprint))
+      .sort((a, b) => {
+        // Most overdue + most lapses + lowest stage first
+        const da = a.nextReview || '';
+        const db = b.nextReview || '';
+        if (da !== db) return da.localeCompare(db);
+        const la = (a.lapses || 0) + (seen[a.key]?.wrong || 0);
+        const lb = (b.lapses || 0) + (seen[b.key]?.wrong || 0);
+        if (la !== lb) return lb - la;
+        return (a.stage || 0) - (b.stage || 0);
+      });
+    for (const w of dueSprintList) {
+      if (breakdown.fromDueReview >= reviewCap) break;
+      const lbl = (seen[w.key]?.wrong || w.lapses || 0) > 0 ? '到期错词巩固' : '到期巩固复习';
+      if (addCand(w.key, lbl, w.ex || '', true)) breakdown.fromDueReview++;
+    }
+
+    // Priority 2: Saved Words (生词本), CET-6 saved words first (skips words still in cooling period)
+    const saved = (state.savedWords || []).slice();
+    const savedCet = saved.filter(sw => CET_KEY_SET.has((sw.word || '').toLowerCase()));
+    const savedOther = saved.filter(sw => !CET_KEY_SET.has((sw.word || '').toLowerCase()));
+    for (const sw of [...savedCet, ...savedOther]) {
+      if (addCand(sw.word, '生词本', sw.sentence || sw.ex || '', true)) breakdown.fromSaved++;
+    }
+
+    // Priority 3: Already learned CET-6 key words (已学六级重点), sorted by Ebbinghaus urgency
+    const learnedCet = Object.keys(srsMap)
+      .map(k => ({ key: k, ...srsMap[k] }))
+      .filter(w => w && w.word && CET_KEY_SET.has(w.key) && !isCooling(w.key))
+      .sort((a, b) => {
+        const aDue = (a.nextReview || today) <= today ? 1 : 0;
+        const bDue = (b.nextReview || today) <= today ? 1 : 0;
+        if (aDue !== bDue) return bDue - aDue;
+        if ((a.stage || 0) !== (b.stage || 0)) return (a.stage || 0) - (b.stage || 0);
+        return (b.lapses || 0) - (a.lapses || 0);
+      });
+    for (const w of learnedCet) {
+      if (addCand(w.key, '已学六级重点', w.ex || '', true)) breakdown.fromLearnedCet++;
+    }
+
+    // Priority 4: Other due/un-cooled learned words in SRS
+    const otherLearned = Object.keys(srsMap)
+      .map(k => ({ key: k, ...srsMap[k] }))
+      .filter(w => w && w.word && !CET_KEY_SET.has(w.key) && !isCooling(w.key))
+      .sort((a, b) => (a.stage || 0) - (b.stage || 0));
+    for (const w of otherLearned) {
+      if (addCand(w.key, '已学生词', w.ex || '', true)) breakdown.fromOtherLearned++;
+    }
+
+    // Priority 5: Fill remaining from un-sprinted CET-6 core words
+    if (picked.length < targetN) {
+      const availCet = CET_KEYS.filter(k => !seen[k] && !pickedSet.has(k) && !isCooling(k));
+      const step = Math.max(1, Math.floor(availCet.length / Math.max(1, targetN * 3)));
+      const offset = (state.sprintStats?.rounds || 0) * 17 + Object.keys(seen).length;
+      for (let i = 0; i < availCet.length && picked.length < targetN; i++) {
+        const idx = (offset + i * step) % availCet.length;
+        if (addCand(availCet[idx], '六级重点词', '', false)) breakdown.fromCetNew++;
+      }
+      for (let i = 0; i < availCet.length && picked.length < targetN; i++) {
+        if (addCand(availCet[i], '六级重点词', '', false)) breakdown.fromCetNew++;
+      }
+    }
+
+    const unseenCetCount = CET_KEYS.filter(k => !seen[k]).length;
+    const totalDueSprint = dueSprintList.length;
+    return { items: picked, breakdown, unseenCetCount, totalDueSprint };
+  }
+
+  function startSprintSession(){
+    const n = state.sprintN || 20;
+    const { items, breakdown } = buildSprintBatch(n);
+    if (!items.length) {
+      toast('所有六级重点词与生词均已冲刺完成！可点击「重置已冲刺记录」开启新一轮');
+      return;
+    }
+    const wordMap = {};
+    items.forEach(it => { wordMap[it.key] = it; });
+    const allKeys = items.map(it => it.key);
+    const waveSize = Math.min(6, allKeys.length);
+    state.sprintSession = {
+      startedAt: Date.now(),
+      targetN: items.length,
+      breakdown,
+      words: wordMap,
+      queue: allKeys.slice(0, waveSize),
+      unseenPool: allKeys.slice(waveSize),
+      doneWords: 0,
+      stagePasses: 0,
+      attempts: 0,
+      correctAttempts: 0,
+      completed: false
+    };
+    sprintFeedback = null;
+    sprintHintLevel = 0;
+    sprintCurOpts = null;
+    saveState();
+    renderVocab();
+  }
+
+  function buildSprintChoices(item){
+    const isStage2 = item.stage === 2; // EN -> ZH
+    const isStage3 = item.stage === 3; // Cloze EN choice
+    const sess = state.sprintSession;
+    const correctLabel = isStage2 ? item.zh : item.answer;
+    const correctPhon = isStage2 ? '' : item.phon;
+    const opts = [{ label: correctLabel, phon: correctPhon, isCorrect: true }];
+    const used = new Set([correctLabel.toLowerCase()]);
+
+    // Prefer distractors from the same sprint batch first for sharper discrimination
+    const batchWords = Object.values(sess?.words || {}).filter(w => w.key !== item.key);
+    for (let i = batchWords.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [batchWords[i], batchWords[j]] = [batchWords[j], batchWords[i]];
+    }
+    for (const bw of batchWords) {
+      if (opts.length >= 4) break;
+      const cand = isStage2 ? bw.zh : (isStage3 ? bw.answer : bw.word);
+      if (cand && !used.has(cand.toLowerCase())) {
+        used.add(cand.toLowerCase());
+        opts.push({ label: cand, phon: isStage2 ? '' : bw.phon, isCorrect: false });
+      }
+    }
+    // Fill remaining from CET_KEYS if needed
+    let guard = 0;
+    while (opts.length < 4 && guard < 200) {
+      guard++;
+      const rk = CET_KEYS[Math.floor(Math.random() * CET_KEYS.length)];
+      const rv = getVocabEntryByKey(rk);
+      if (!rv || isUnlistedDef(rv.zh)) continue;
+      const cand = isStage2 ? rv.zh : rv.word;
+      if (!cand || used.has(cand.toLowerCase())) continue;
+      used.add(cand.toLowerCase());
+      opts.push({ label: cand, phon: isStage2 ? '' : rv.phon, isCorrect: false });
+    }
+    for (let i = opts.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [opts[i], opts[j]] = [opts[j], opts[i]];
+    }
+    return opts;
+  }
+
+  function advanceSprintMicroSRS(passed){
+    const sess = state.sprintSession;
+    if (!sess || !sess.queue.length) return;
+    const curKey = sess.queue.shift();
+    const item = sess.words[curKey];
+    if (!item) return;
+
+    if (passed) {
+      sess.stagePasses++;
+      if (item.stage < 4) {
+        item.stage++;
+        // Micro-SRS spacing intervals: Stage 1->2 (+3), Stage 2->3 (+5), Stage 3->4 (+7)
+        const gap = item.stage === 2 ? 3 : (item.stage === 3 ? 5 : 7);
+        const pos = Math.min(sess.queue.length, gap);
+        sess.queue.splice(pos, 0, curKey);
+      } else {
+        item.mastered = true;
+        sess.doneWords++;
+      }
+      // Keep active working-memory wave topped up to ~6 cards
+      while (sess.queue.length < 6 && sess.unseenPool.length > 0) {
+        sess.queue.push(sess.unseenPool.shift());
+      }
+    } else {
+      item.wrongCount = (item.wrongCount || 0) + 1;
+      // Micro-SRS immediate reinforcement: re-insert just 2 cards later!
+      const pos = Math.min(sess.queue.length, 2);
+      sess.queue.splice(pos, 0, curKey);
+    }
+
+    // Check Sprint Completion
+    if (sess.queue.length === 0 && sess.unseenPool.length === 0) {
+      sess.completed = true;
+      sess.finishedAt = Date.now();
+      if (!state.sprintSeen) state.sprintSeen = {};
+      if (!state.sprintStats) state.sprintStats = { rounds: 0, totalMastered: 0 };
+      const now = Date.now();
+      Object.values(sess.words).forEach(w => {
+        const hadWrong = (w.wrongCount || 0) > 0;
+        state.sprintSeen[w.key] = { at: now, wrong: w.wrongCount || 0 };
+        // Unified Ebbinghaus SRS sync: uses `nextReview` so BOTH Flashcard Mode & Sprint Mode review them on schedule!
+        const srsW = state.srs.words[w.key];
+        if (srsW) {
+          if (hadWrong) {
+            srsW.stage = 1; // Review tomorrow (1 day) for missed/tricky words
+            srsW.lapses = (srsW.lapses || 0) + w.wrongCount;
+          } else {
+            srsW.stage = Math.min(EBBINGHAUS_DAYS.length - 1, Math.max(srsW.stage || 0, 0) + 1);
+          }
+          srsW.nextReview = todayStr(EBBINGHAUS_DAYS[srsW.stage]);
+          srsW.fromSprint = true;
+          srsW.lastReviewedAt = now;
+        } else {
+          const initStage = hadWrong ? 1 : 2; // 1 day if missed during sprint, 2 days if clean pass
+          state.srs.words[w.key] = {
+            word: w.word, phon: w.phon, pos: w.pos, zh: w.zh, en: w.en, ex: w.rawSentence,
+            stage: initStage, nextReview: todayStr(EBBINGHAUS_DAYS[initStage]),
+            lapses: w.wrongCount || 0, fromReading: false, fromSprint: true,
+            addedAt: now, lastReviewedAt: now
+          };
+        }
+      });
+      state.sprintStats.rounds = (state.sprintStats.rounds || 0) + 1;
+      state.sprintStats.totalMastered = (state.sprintStats.totalMastered || 0) + Object.keys(sess.words).length;
+    }
+
+    sprintFeedback = null;
+    sprintHintLevel = 0;
+    sprintCurOpts = null;
+    saveState();
+    renderVocab();
+  }
+
+  function renderSprintView(stage){
+    const sess = state.sprintSession;
+
+    // 1. Setup Screen (No active sprint)
+    if (!sess) {
+      const n = state.sprintN || 20;
+      const preview = buildSprintBatch(n);
+      const seenCount = Object.keys(state.sprintSeen || {}).length;
+      const rounds = state.sprintStats?.rounds || 0;
+      const b = preview.breakdown;
+
+      stage.innerHTML = `
+        <div class="sprint-hero">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:17px;font-weight:800;">⚡ 单词冲刺模式</div>
+              <div style="font-size:12.5px;color:var(--text-3);margin-top:2px;">微间隔艾宾浩斯（Micro-SRS）四关强化引擎</div>
+            </div>
+            <span class="tag-chip t-story">已冲刺 ${seenCount} 词</span>
+          </div>
+
+          <div class="sprint-stage-bar">
+            <span class="sprint-stage-chip">① 闪卡初识</span>
+            <span class="sprint-stage-chip">② 词义速辨</span>
+            <span class="sprint-stage-chip">③ 原句选词</span>
+            <span class="sprint-stage-chip">④ 手打与变形</span>
+          </div>
+
+          <div class="slider-row" style="margin-top:14px;">
+            <span>冲刺词量 <b id="lbl-sprint-n">${n} 词</b></span>
+            <input type="range" id="rng-sprint-n" min="10" max="50" step="1" value="${n}">
+          </div>
+          <div class="sprint-preset-row">
+            ${[10, 20, 30, 40, 50].map(v => `
+              <button type="button" class="pill-btn sm ${n===v?'primary':''}" data-action="sprint-set-n" data-n="${v}">${v} 词</button>
+            `).join('')}
+          </div>
+
+          <div class="sprint-breakdown">
+            <div style="font-weight:700;color:var(--text);margin-bottom:3px;">🎯 本轮智能推荐构成（与「闪卡模式」共享艾宾浩斯曲线）：</div>
+            <div>• 到期巩固复习：<b>${b.fromDueReview}</b> 词（当前到期 ${preview.totalDueSprint} 词，未到期不重复）</div>
+            <div>• 生词本优先：<b>${b.fromSaved}</b> 词 &nbsp;·&nbsp; 已学六级重点：<b>${b.fromLearnedCet + b.fromOtherLearned}</b> 词 &nbsp;·&nbsp; 六级新词：<b>${b.fromCetNew}</b> 词</div>
+            <div style="font-size:11.5px;color:var(--text-3);margin-top:4px;">即使平时只用「闪卡模式」，到期冲刺词也会自动进入闪卡队列复习 · 已完成 ${rounds} 轮</div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;flex-wrap:wrap;">
+            ${seenCount > 0
+              ? `<button type="button" class="pill-btn sm" data-action="sprint-reset-seen">↺ 重置已冲刺记录</button>`
+              : `<span style="font-size:12px;color:var(--text-3);">自动检测例句时态与变形陷阱</span>`
+            }
+            <button type="button" class="pill-btn primary" style="padding:10px 20px;font-size:14.5px;" data-action="sprint-start">⚡ 开始冲刺（${preview.items.length} 词）</button>
+          </div>
+        </div>
+      `;
+      const rng = document.getElementById('rng-sprint-n');
+      if (rng) {
+        rng.addEventListener('input', (e) => {
+          state.sprintN = Math.max(10, Math.min(50, parseInt(e.target.value, 10) || 20));
+          saveState();
+          renderVocab();
+        });
+      }
+      return;
+    }
+
+    // 2. Completion Screen
+    if (sess.completed) {
+      const secs = Math.max(1, Math.round(((sess.finishedAt || Date.now()) - sess.startedAt) / 1000));
+      const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+      const ss = String(secs % 60).padStart(2, '0');
+      const acc = sess.attempts > 0 ? Math.round((sess.correctAttempts / sess.attempts) * 100) : 100;
+      const allW = Object.values(sess.words);
+      const tricky = allW.filter(w => (w.wrongCount || 0) > 0 || w.isTrap);
+      const savedSet = new Set((state.savedWords || []).map(x => x.word.toLowerCase()));
+
+      stage.innerHTML = `
+        <div class="sprint-hero" style="text-align:center;">
+          <div style="font-size:32px;margin-bottom:4px;">🏆</div>
+          <div style="font-size:19px;font-weight:800;">本轮冲刺全部通关！</div>
+          <div style="font-size:13px;color:var(--text-2);margin-top:4px;">这 ${allW.length} 个词已同步写入统一艾宾浩斯曲线（错词明日复现，熟练词按 2/4/7/15 天间隔复现），平时用「闪卡模式」或「冲刺模式」都会按期自动提醒复习。</div>
+          <div class="sprint-stat-grid">
+            <div class="sprint-stat-item"><div class="sprint-stat-val">${allW.length}</div><div class="sprint-stat-lbl">通关词数</div></div>
+            <div class="sprint-stat-item"><div class="sprint-stat-val">${mm}:${ss}</div><div class="sprint-stat-lbl">总用时</div></div>
+            <div class="sprint-stat-item"><div class="sprint-stat-val">${acc}%</div><div class="sprint-stat-lbl">测试正确率</div></div>
+          </div>
+          <div style="display:flex;justify-content:center;gap:8px;margin-top:12px;">
+            <button type="button" class="pill-btn primary" data-action="sprint-exit">开启新一轮冲刺</button>
+          </div>
+        </div>
+        ${tricky.length ? `
+          <div class="sec-mini">本轮易错词与变形陷阱回顾（${tricky.length} 词）</div>
+          <div class="card-list">
+            ${tricky.map(w => {
+              const isSaved = savedSet.has(w.key);
+              return `
+                <div class="panel-card" style="margin-bottom:0;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <div>
+                      <b style="font-family:var(--en-font);font-size:17px;">${esc(w.word)}</b>
+                      <span class="phon-pill" style="font-size:12px;margin-left:5px;">${esc(w.phon)}</span>
+                      ${w.isTrap ? `<span class="tag-chip t-story" style="font-size:10.5px;margin-left:4px;">变形: ${esc(w.answer)}</span>` : ''}
+                    </div>
+                    <button type="button" class="pill-btn sm ${isSaved?'ok-soft':'soft'}" data-action="sprint-save-word" data-w="${esc(w.key)}">${isSaved?'✓ 已在生词本':'+ 生词本'}</button>
+                  </div>
+                  <div style="font-size:13.5px;color:var(--text-2);margin-top:5px;">${esc(w.zh)}</div>
+                  <div style="font-size:12.5px;color:var(--text-3);margin-top:4px;font-family:var(--en-font);">${w.markHtml}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : ''}
+      `;
+      return;
+    }
+
+    // 3. Active Sprint Card
+    const curKey = sess.queue[0];
+    const item = sess.words[curKey];
+    if (!item) { state.sprintSession = null; saveState(); renderVocab(); return; }
+
+    const totalSteps = Math.max(1, sess.targetN * 4);
+    const pct = Math.min(100, Math.round((sess.stagePasses / totalSteps) * 100));
+    const stageNames = ['', '① 闪卡初识', '② 词义速辨', '③ 原句选词', '④ 原句手打与变形'];
+    const elapsedMin = Math.floor((Date.now() - sess.startedAt) / 60000);
+    const letters = ['A', 'B', 'C', 'D'];
+
+    const topBarHtml = `
+      <div class="srs-banner" style="margin-top:10px;">
+        <div class="srs-meta-row">
+          <span><b>⚡ 冲刺通关</b> ${sess.doneWords} / ${sess.targetN} 词 · 用时 ${elapsedMin}m</span>
+          <button type="button" class="pill-btn sm" data-action="sprint-exit">退出冲刺</button>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
+        <div class="sprint-stage-bar" style="margin:8px 0 0;">
+          ${[1,2,3,4].map(st => `
+            <span class="sprint-stage-chip ${item.stage===st?'active':(item.stage>st?'done':'')}">${stageNames[st]}</span>
+          `).join('')}
+        </div>
+      </div>
+    `;
+
+    // STAGE 1: 闪卡初识
+    if (item.stage === 1) {
+      stage.innerHTML = topBarHtml + `
+        <div class="quiz-prompt-card" style="text-align:left;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            <span class="tag-chip t-optics">${esc(item.origin)}</span>
+            ${item.isTrap ? `<span class="sprint-trap-badge">${esc(item.trapHint)}</span>` : `<span style="font-size:12px;color:var(--text-3);">Micro-SRS 第 1 关</span>`}
+          </div>
+          <div style="text-align:center;margin:6px 0 10px;">
+            <div class="quiz-word-big">${esc(item.word)}</div>
+            <div class="phon-row" style="justify-content:center;">
+              <span class="phon-pill">${esc(item.phon)}</span>
+              <button type="button" class="speak-btn" data-action="speak-word" data-w="${esc(item.word)}" title="朗读发音">🔊</button>
+              ${item.pos ? `<span style="font-size:12.5px;color:var(--text-3);">${esc(item.pos)}</span>` : ''}
+            </div>
+          </div>
+          <div class="def-row"><span class="def-badge zh">中</span><span><b>${esc(item.zh)}</b></span></div>
+          ${item.en ? `<div class="def-row"><span class="def-badge en">英</span><span class="wp-def-en-txt">${esc(item.en)}</span></div>` : ''}
+          <div class="sprint-cloze-box">${item.markHtml}</div>
+          <div class="hand-bar" style="margin-top:14px;">
+            <button type="button" class="pill-btn" data-action="speak-word" data-w="${esc(item.word)}">🔊 再听发音</button>
+            <button type="button" class="pill-btn primary" style="padding:10px 22px;font-size:14.5px;" data-action="sprint-stage1-ok">记住了，下一张 →</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // STAGE 2 (词义速辨) or STAGE 3 (原句选词)
+    if (item.stage === 2 || item.stage === 3) {
+      if (!sprintCurOpts || sprintCurOpts.key !== item.key || sprintCurOpts.stage !== item.stage) {
+        sprintCurOpts = { key: item.key, stage: item.stage, opts: buildSprintChoices(item) };
+      }
+      stage.innerHTML = topBarHtml + `
+        <div class="quiz-prompt-card">
+          <div class="quiz-round-row">
+            <span class="tag-chip">${stageNames[item.stage]}</span>
+            <span class="tag-chip t-optics">${esc(item.origin)}</span>
+          </div>
+          ${item.stage === 2 ? `
+            <div class="quiz-word-big">${esc(item.word)}</div>
+            <div class="phon-row" style="justify-content:center;margin-top:4px;">
+              <span class="phon-pill">${esc(item.phon)}</span>
+              <button type="button" class="speak-btn" data-action="speak-word" data-w="${esc(item.word)}">🔊</button>
+            </div>
+          ` : `
+            ${item.isTrap ? `<div class="sprint-trap-badge">${esc(item.trapHint)}</div>` : ''}
+            <div class="sprint-cloze-box">${item.blankHtml}</div>
+            <div style="font-size:13.5px;color:var(--text-2);">中文提示：<b>${esc(item.zh)}</b></div>
+          `}
+        </div>
+
+        ${sprintFeedback ? `
+          <div class="sprint-fb-card ${sprintFeedback.ok?'ok':'bad'}">
+            <div style="font-weight:800;margin-bottom:4px;">${sprintFeedback.ok ? '✓ 回答正确！即将进入下一关' : '✕ ' + esc(sprintFeedback.msg)}</div>
+            <div><b>${esc(item.word)}</b> <span class="phon-pill" style="font-size:12px;">${esc(item.phon)}</span> · ${esc(item.zh)}</div>
+            <div style="font-family:var(--en-font);margin-top:6px;">${item.markHtml}</div>
+            <div class="hand-bar" style="margin-top:12px;">
+              <button type="button" class="pill-btn primary" data-action="sprint-fb-next">${sprintFeedback.ok ? '继续 →' : '记住了，2张后重测 →'}</button>
+            </div>
+          </div>
+        ` : `
+          <div class="quiz-opts-zone">
+            ${sprintCurOpts.opts.map((o, idx) => `
+              <button type="button" class="quiz-opt" data-action="sprint-pick" data-oidx="${idx}">
+                <span class="quiz-opt-key">${letters[idx]}</span>
+                <span class="quiz-opt-main">
+                  <span>${esc(o.label)}</span>
+                  ${o.phon ? `<span class="quiz-opt-phon">${esc(o.phon)}</span>` : ''}
+                </span>
+              </button>
+            `).join('')}
+            <div class="quiz-extra-row">
+              <button type="button" class="quiz-extra-btn fuzzy" data-action="sprint-miss" data-reason="模糊">模糊一下</button>
+              <button type="button" class="quiz-extra-btn unknown" data-action="sprint-miss" data-reason="不会">不会，看答案</button>
+            </div>
+          </div>
+        `}
+      `;
+      return;
+    }
+
+    // STAGE 4: 原句手打与变形
+    const ans = item.answer;
+    let hintText = '';
+    if (sprintHintLevel === 1) {
+      hintText = ans[0] + ' ' + '_ '.repeat(Math.max(1, ans.length - 1)).trim() + ` (${ans.length}字母)`;
+    } else if (sprintHintLevel >= 2) {
+      const showN = Math.max(2, Math.ceil(ans.length / 2));
+      hintText = ans.slice(0, showN).split('').join(' ') + ' ' + '_ '.repeat(Math.max(0, ans.length - showN)).trim() + ` (${ans.length}字母)`;
+    }
+
+    stage.innerHTML = topBarHtml + `
+      <div class="quiz-prompt-card" style="text-align:left;">
+        <div class="quiz-round-row" style="justify-content:flex-start;">
+          <span class="tag-chip t-story">④ 原句手打与变形（终极关）</span>
+          <span class="tag-chip t-optics">${esc(item.origin)}</span>
+        </div>
+        ${item.isTrap ? `<div class="sprint-trap-badge">${esc(item.trapHint)} · 请填入句子所需的正确形式</div>` : ''}
+        <div class="sprint-cloze-box">${item.blankHtml}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:6px;">
+          <span style="font-size:14px;color:var(--text);"><b>${esc(item.zh)}</b></span>
+          <div class="phon-row">
+            <span class="phon-pill">${esc(item.phon)}</span>
+            <button type="button" class="speak-btn" data-action="speak-word" data-w="${esc(item.answer)}" title="听读音">🔊</button>
+          </div>
+        </div>
+        ${hintText ? `<div class="sprint-hint-bar">${esc(hintText)}</div>` : ''}
+
+        ${sprintFeedback ? `
+          <div class="sprint-fb-card ${sprintFeedback.ok?'ok':'bad'}">
+            <div style="font-weight:800;margin-bottom:4px;">${sprintFeedback.ok ? '🎉 拼写完全正确！该词已通关' : '✕ ' + esc(sprintFeedback.msg)}</div>
+            ${!sprintFeedback.ok && sprintFeedback.userTyped ? `<div style="font-size:13px;">你的输入：<span style="color:var(--danger);text-decoration:line-through;">${esc(sprintFeedback.userTyped)}</span> → 正确拼写：<b style="color:var(--ok);font-family:var(--en-font);font-size:16px;">${esc(item.answer)}</b></div>` : ''}
+            ${!sprintFeedback.ok && !sprintFeedback.userTyped ? `<div style="font-size:13px;">正确拼写：<b style="color:var(--ok);font-family:var(--en-font);font-size:16px;">${esc(item.answer)}</b></div>` : ''}
+            <div style="font-family:var(--en-font);margin-top:6px;">${item.markHtml}</div>
+            <div class="hand-bar" style="margin-top:12px;">
+              <button type="button" class="pill-btn primary" data-action="sprint-fb-next">${sprintFeedback.ok ? '下一词 →' : '记住了，2张后重打 →'}</button>
+            </div>
+          </div>
+        ` : `
+          <div class="sprint-spell-row">
+            <input type="text" id="sprint-spell-inp" class="sprint-spell-input" placeholder="输入空缺处的英文单词..." autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false">
+            <button type="button" class="pill-btn primary" style="padding:0 18px;font-size:14px;" data-action="sprint-spell-submit">提交</button>
+          </div>
+          <div class="hand-bar" style="margin-top:10px;">
+            <button type="button" class="pill-btn sm soft" data-action="sprint-spell-hint">💡 字母提示</button>
+            <button type="button" class="pill-btn sm danger-soft" data-action="sprint-miss" data-reason="不会拼写">不会，看答案</button>
+          </div>
+        `}
+      </div>
+    `;
+    const inp = document.getElementById('sprint-spell-inp');
+    if (inp) {
+      inp.focus();
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const btn = document.querySelector('[data-action="sprint-spell-submit"]');
+          if (btn) btn.click();
+        }
+      });
+    }
+  }
+
   function renderVocab(){
     const stage = document.getElementById('vocab-stage');
     document.querySelectorAll('[data-action="vtab"]').forEach(b => b.classList.toggle('active', b.dataset.vtab === vocabSub));
@@ -3737,6 +4448,9 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
           </div>
         </div>
       `;
+    } else if (vocabSub === 'sprint') {
+      renderSprintView(stage);
+      return;
     } else if (vocabSub === 'mine') {
       // Auto-heal any legacy savedWords using expanded 17,000+ dict or customLex
       let healed = false;
@@ -3839,6 +4553,8 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
     const item = daily.queue.shift();
     const entry = state.srs.words[item.key];
     if (entry) {
+      entry.unstudied = false;
+      entry.lastReviewedAt = Date.now();
       entry.lapses = (entry.lapses || 0) + 1;
       entry.stage = Math.max(0, Math.min(entry.stage, 1));
     }
@@ -3859,6 +4575,10 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
     const item = daily.queue.shift();
     const entry = state.srs.words[item.key];
 
+    if (entry) {
+      entry.unstudied = false;
+      entry.lastReviewedAt = Date.now();
+    }
     if (item.round === 1) {
       // Promote to Round 2 (汉选英), spaced 3-4 cards later
       const insertAt = Math.min(4, daily.queue.length);
@@ -4239,6 +4959,9 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
     const finalQuery = query || name;
     if (!Array.isArray(state.userTopics)) state.userTopics = JSON.parse(JSON.stringify(DEFAULT_USER_TOPICS));
         if (!Array.isArray(state.importedArticles)) state.importedArticles = [];
+        if (!state.sprintSeen || typeof state.sprintSeen !== 'object') state.sprintSeen = {};
+        if (!state.sprintStats || typeof state.sprintStats !== 'object') state.sprintStats = {rounds:0, totalMastered:0};
+        if (typeof state.sprintN !== 'number' || state.sprintN < 10 || state.sprintN > 50) state.sprintN = 20;
     const existingId = document.getElementById('te-id').value.trim();
     let rec = existingId ? state.userTopics.find(t => t.id === existingId) : null;
     if (rec) {
@@ -4639,6 +5362,99 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
     }
 
     // Vocab 2-Round Quiz Actions
+    // Sprint Mode (Micro-SRS 4-Stage Engine)
+    if (act === 'sprint-set-n') {
+      state.sprintN = Math.max(10, Math.min(50, parseInt(el.dataset.n, 10) || 20));
+      saveState(); renderVocab(); return;
+    }
+    if (act === 'sprint-start') { startSprintSession(); return; }
+    if (act === 'sprint-exit') {
+      state.sprintSession = null;
+      sprintFeedback = null;
+      sprintHintLevel = 0;
+      sprintCurOpts = null;
+      saveState(); renderVocab(); return;
+    }
+    if (act === 'sprint-reset-seen') {
+      state.sprintSeen = {};
+      saveState(); renderVocab();
+      toast('已清空历史冲刺记录，可重新抽取全部六级重点词与生词 ✓');
+      return;
+    }
+    if (act === 'sprint-stage1-ok') { advanceSprintMicroSRS(true); return; }
+    if (act === 'sprint-pick') {
+      const sess = state.sprintSession;
+      if (!sess || sprintFeedback || !sprintCurOpts) return;
+      const idx = parseInt(el.dataset.oidx, 10);
+      const picked = sprintCurOpts.opts[idx];
+      if (!picked) return;
+      sess.attempts++;
+      if (picked.isCorrect) {
+        sess.correctAttempts++;
+        el.classList.add('correct');
+        toast('✓ 正确！');
+        setTimeout(() => advanceSprintMicroSRS(true), 280);
+      } else {
+        sprintFeedback = { ok: false, msg: `选错了（你选了「${picked.label}」），微间隔系统将在 2 张后再次强化` };
+        renderVocab();
+      }
+      return;
+    }
+    if (act === 'sprint-miss') {
+      const sess = state.sprintSession;
+      if (!sess || sprintFeedback) return;
+      sess.attempts++;
+      const reason = el.dataset.reason || '不熟';
+      sprintFeedback = { ok: false, msg: `标记为「${reason}」，已安排 2 张后微间隔复现` };
+      renderVocab();
+      return;
+    }
+    if (act === 'sprint-spell-hint') {
+      sprintHintLevel = Math.min(2, sprintHintLevel + 1);
+      renderVocab(); return;
+    }
+    if (act === 'sprint-spell-submit') {
+      const sess = state.sprintSession;
+      if (!sess || sprintFeedback) return;
+      const curKey = sess.queue[0];
+      const item = sess.words[curKey];
+      if (!item) return;
+      const typed = (document.getElementById('sprint-spell-inp')?.value || '').trim();
+      if (!typed) { toast('请先输入单词拼写'); return; }
+      sess.attempts++;
+      if (typed.toLowerCase() === item.answer.toLowerCase()) {
+        sess.correctAttempts++;
+        sprintFeedback = { ok: true, msg: '拼写正确！', userTyped: typed };
+        renderVocab();
+      } else {
+        const extraTrap = item.isTrap && typed.toLowerCase() === item.word.toLowerCase()
+          ? '你填了原形，注意句中时态/变形陷阱！'
+          : '拼写有误，已安排 2 张后微间隔重打';
+        sprintFeedback = { ok: false, msg: extraTrap, userTyped: typed };
+        renderVocab();
+      }
+      return;
+    }
+    if (act === 'sprint-fb-next') {
+      const wasOk = !!(sprintFeedback && sprintFeedback.ok);
+      advanceSprintMicroSRS(wasOk);
+      return;
+    }
+    if (act === 'sprint-save-word') {
+      const k = (el.dataset.w || '').toLowerCase();
+      const item = state.sprintSession?.words?.[k];
+      if (!item) return;
+      const exists = (state.savedWords || []).some(sw => sw.word.toLowerCase() === k);
+      if (!exists) {
+        state.savedWords.unshift({
+          word: item.word, phon: item.phon, def: item.zh, defEn: item.en,
+          ex: item.rawSentence, sentence: item.rawSentence, addedAt: Date.now()
+        });
+        saveState(); renderVocab(); toast(`已加入生词本：${item.word} ✓`);
+      }
+      return;
+    }
+
     if (act === 'vtab') { vocabSub = el.dataset.vtab; fcDetailState = null; renderVocab(); return; }
     if (act === 'quiz-pick') {
       if (quizLocked || !quizCurrentOpts) return;
@@ -4687,13 +5503,18 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
     if (act === 'set-vocab-scope') {
       const sc = el.dataset.scope || 'all';
       if (state.vocabScope !== sc) {
+        const prevDone = (state.srs.daily && state.srs.daily.date === todayStr(0)) ? (state.srs.daily.doneCount || 0) : 0;
         state.vocabScope = sc;
-        // Rebuild today's remaining unstudied new words from the chosen scope while keeping due/reading words
         state.srs.daily = null;
         fcDetailState = null;
         quizCurrentOpts = null;
         saveState();
-        ensureDailySRS(false);
+        const rebuilt = ensureDailySRS(false);
+        if (prevDone > 0 && rebuilt) {
+          rebuilt.doneCount = prevDone;
+          rebuilt.totalTargets = rebuilt.queue.length + prevDone;
+          saveState();
+        }
         renderVocab();
         const nm = {all:'万词全库', cet:'六级核心', extra:'进阶扩展', custom:'AI收录词'};
         toast('闪卡词库范围已切换为：' + (nm[sc] || sc));
