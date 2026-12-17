@@ -786,6 +786,56 @@ body.has-bg-img #custom-bg-scrim{opacity:var(--bg-opacity);}
 }
 .note-edit-area{margin-top:8px;}
 
+
+/* v10 Import Tab & Multi-Screenshot Workflow */
+.seg-tab{padding:7px 13px;}
+.imp-entry-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:16px;}
+.imp-entry-card{
+  border-radius:16px;padding:13px 8px;border:1.5px solid var(--border);background:var(--surface);
+  display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;text-align:center;
+  box-shadow:var(--shadow-card);color:var(--text);transition:transform .12s,border-color .18s;
+}
+.imp-entry-card:active{transform:scale(0.95);border-color:var(--accent-text);}
+.imp-entry-ico{
+  width:38px;height:38px;border-radius:12px;background:var(--accent-soft);color:var(--accent-text);
+  display:flex;align-items:center;justify-content:center;font-size:19px;
+}
+.imp-entry-name{font-size:13px;font-weight:700;}
+.imp-entry-sub{font-size:11px;color:var(--text-3);}
+
+.imp-drop-box{
+  border:1.5px dashed var(--accent-text);background:var(--accent-soft);border-radius:14px;
+  padding:14px 12px;text-align:center;cursor:pointer;color:var(--accent-text);
+  font-size:13.5px;font-weight:700;transition:opacity .15s;
+}
+.imp-drop-box:active{opacity:0.8;}
+
+.imp-thumb-row{display:flex;gap:10px;overflow-x:auto;padding:8px 0 4px;scrollbar-width:none;}
+.imp-thumb-row::-webkit-scrollbar{display:none;}
+.imp-thumb-card{
+  position:relative;flex:0 0 92px;border-radius:12px;overflow:hidden;
+  border:1.5px solid var(--border);background:var(--surface-2);
+}
+.imp-thumb-card img{width:92px;height:112px;object-fit:cover;display:block;}
+.imp-thumb-badge{
+  position:absolute;left:5px;top:5px;background:rgba(17,22,20,0.75);color:#fff;
+  font-size:10.5px;font-weight:700;padding:1.5px 6px;border-radius:6px;
+}
+.imp-thumb-acts{
+  display:flex;justify-content:space-between;padding:4px;background:var(--surface);border-top:1px solid var(--border);
+}
+.imp-thumb-btn{
+  border:none;background:var(--surface-2);color:var(--text-2);font-size:11px;font-weight:700;
+  width:24px;height:22px;border-radius:6px;cursor:pointer;padding:0;
+}
+.imp-thumb-btn.del{color:var(--danger);background:var(--danger-soft);}
+.imp-vision-box{
+  background:var(--surface-2);border:1px solid var(--border);border-radius:12px;
+  padding:10px 12px;margin-top:8px;
+}
+.tag-chip.t-import{background:rgba(13,148,136,0.12);color:#0F766E;}
+[data-theme="dark"] .tag-chip.t-import{background:rgba(45,212,191,0.18);color:#5EEAD4;}
+
 </style>
 </head>
 <body>
@@ -832,6 +882,7 @@ body.has-bg-img #custom-bg-scrim{opacity:var(--bg-opacity);}
       <button type="button" class="seg-tab active" data-action="subtab" data-sub="recommend">推荐</button>
       <button type="button" class="seg-tab" data-action="subtab" data-sub="topics">专题</button>
       <button type="button" class="seg-tab" data-action="subtab" data-sub="reading">在读</button>
+      <button type="button" class="seg-tab" data-action="subtab" data-sub="import">导入</button>
     </div>
     <div id="articles-stage"></div>
   </main>
@@ -1227,6 +1278,98 @@ body.has-bg-img #custom-bg-scrim{opacity:var(--bg-opacity);}
   </div>
 </div>
 
+<!-- IMPORT ARTICLE SHEET (SCREENSHOT OCR/VISION + COURSE FILE + PASTE) -->
+<div class="overlay" id="import-article-overlay" style="z-index:80;">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-top-bar">
+      <b style="font-size:16.5px;" id="imp-sheet-title">📥 导入学习文章</b>
+      <button type="button" class="close-x" data-action="close-overlay" aria-label="关闭">×</button>
+    </div>
+    <input type="hidden" id="imp-edit-id" value="">
+
+    <div class="seg-tabs" id="imp-mode-tabs" style="width:100%;display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:10px;">
+      <button type="button" class="seg-tab active" data-action="imp-set-mode" data-mode="image">🖼️ 截图识别</button>
+      <button type="button" class="seg-tab" data-action="imp-set-mode" data-mode="file">📄 上课文件</button>
+      <button type="button" class="seg-tab" data-action="imp-set-mode" data-mode="paste">📋 粘贴内容</button>
+    </div>
+
+    <!-- MODE A: SCREENSHOTS -->
+    <div id="imp-pane-image">
+      <div class="imp-drop-box" data-action="imp-pick-images">
+        📷 点击选择 1 张或多张文章截图（支持按页拼接）
+        <div style="font-size:11.5px;font-weight:500;color:var(--text-2);margin-top:3px;">多张长文截图可依次添加，识别后支持 AI 校对断行与补全残缺</div>
+      </div>
+      <input type="file" id="imp-img-input" accept="image/*" multiple style="display:none;">
+      <div class="imp-thumb-row" id="imp-thumb-row"></div>
+
+      <div class="sec-mini" style="margin-top:6px;">识别方式</div>
+      <div class="scope-row" style="margin-top:2px;">
+        <button type="button" class="scope-pill active" data-action="imp-set-ocr" data-ocr="vision">视觉大模型 API（推荐）</button>
+        <button type="button" class="scope-pill" data-action="imp-set-ocr" data-ocr="free">免费在线 OCR（免密钥）</button>
+      </div>
+
+      <div class="imp-vision-box" id="imp-vision-cfg-box">
+        <div style="font-size:12px;color:var(--text-2);line-height:1.5;margin-bottom:6px;">
+          提示：DeepSeek 标准文本模型暂不支持直接看图。请填一个支持视觉的 OpenAI 兼容接口（如硅基流动 <code>Qwen/Qwen2.5-VL-72B-Instruct</code>、智谱 <code>glm-4v-flash</code>、GPT-4o 等），或直接切换右侧「免费在线 OCR」。
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <input type="text" id="imp-vis-url" class="text-input" style="padding:7px 9px;font-size:12.5px;" placeholder="Base URL (如 https://api.siliconflow.cn/v1)">
+          <input type="text" id="imp-vis-model" class="text-input" style="padding:7px 9px;font-size:12.5px;" placeholder="视觉模型名 (如 Qwen/Qwen2.5-VL-72B-Instruct)">
+        </div>
+        <input type="password" id="imp-vis-key" class="text-input" style="padding:7px 9px;font-size:12.5px;margin-top:6px;" placeholder="视觉 API Key（留空则尝试复用主 AI 密钥）">
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap;">
+        <label style="font-size:12.5px;color:var(--text-2);display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+          <input type="checkbox" id="imp-auto-polish" checked> 识别后用 DeepSeek 自动拼接校对与补全残缺
+        </label>
+        <button type="button" class="pill-btn primary" id="imp-run-ocr-btn" data-action="imp-run-ocr">🔍 开始识别提取</button>
+      </div>
+    </div>
+
+    <!-- MODE B: COURSE FILE -->
+    <div id="imp-pane-file" style="display:none;">
+      <div class="imp-drop-box" data-action="imp-pick-file">
+        📄 点击选择平时上课的文件
+        <div style="font-size:11.5px;font-weight:500;color:var(--text-2);margin-top:3px;">支持 Word (.docx)、纯文本 (.txt)、Markdown (.md)、网页 (.html) 及文本型 PDF (.pdf)</div>
+      </div>
+      <input type="file" id="imp-doc-input" accept=".txt,.md,.html,.htm,.docx,.pdf" style="display:none;">
+      <div id="imp-file-meta" style="font-size:12.5px;color:var(--text-2);margin-top:8px;"></div>
+    </div>
+
+    <!-- MODE C: PASTE -->
+    <div id="imp-pane-paste" style="display:none;">
+      <div style="font-size:12.5px;color:var(--text-2);line-height:1.55;margin-bottom:6px;">
+        直接把复制的英文课件、外刊或讲义粘贴到下方正文框即可。段落之间用空行分隔，也可以点「✨ AI 整理与补全」自动分段并生成标题。
+      </div>
+    </div>
+
+    <div id="imp-status" style="font-size:12.5px;color:var(--accent-text);margin-top:8px;min-height:18px;font-weight:600;"></div>
+
+    <!-- UNIFIED EDITABLE ARTICLE PREVIEW -->
+    <div style="border-top:1px solid var(--border);margin-top:10px;padding-top:10px;">
+      <div class="sec-row" style="margin:0 0 6px;">
+        <span class="sec-mini" style="margin:0;">文章内容确认与微调</span>
+        <button type="button" class="pill-btn sm soft" id="imp-ai-polish-btn" data-action="imp-ai-polish">✨ AI 整理、补全与生成标题</button>
+      </div>
+      <input type="text" id="imp-title" class="text-input" style="margin-bottom:7px;font-weight:700;" placeholder="英文标题（留空则自动从首句提取）">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:7px;">
+        <input type="text" id="imp-cn" class="text-input" style="font-size:13px;" placeholder="中文标题（选填）">
+        <input type="text" id="imp-source" class="text-input" style="font-size:13px;" placeholder="课程/来源（如：大学英语课）">
+      </div>
+      <textarea id="imp-body" class="text-area" style="min-height:145px;font-family:var(--en-font);font-size:14.5px;" placeholder="识别或导入的英文正文将显示在这里，你可以自由删改、补全残缺句子。段落之间请用空行隔开..."></textarea>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;">
+        <span id="imp-wc-hint" style="font-size:12px;color:var(--text-3);">0 词 · 0 段</span>
+        <div class="btn-row">
+          <button type="button" class="pill-btn" data-action="close-overlay">取消</button>
+          <button type="button" class="pill-btn primary" data-action="imp-save-article">✓ 保存到「导入」</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- CET-6 RESOURCE DRAWER -->
 <div class="overlay" id="cet-overlay">
   <div class="sheet">
@@ -1285,6 +1428,8 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
     articleChats: {},   // articleId -> [{role, content}]
     aiArticles: [],     // real authoritative fetched articles & legacy explored articles
     userTopics: null,   // editable featured topics list (initialized with Optics & Medicine defaults)
+    importedArticles: [], // user imported articles (screenshots / course files / pasted text)
+    visionCfg: { url:'', model:'', key:'' },
     recRound: 0
   };
 
@@ -1323,6 +1468,9 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
   let quoteAnalysisText = '';
   let editingNoteIdx = -1;
   let notesFilter = 'all';
+  let impMode = 'image';
+  let impOcrEngine = 'vision';
+  let impImages = [];
   let pageWordCounter = 0;
 
   // Practice state
@@ -1426,6 +1574,8 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
       if (!merged.phonCache || typeof merged.phonCache !== 'object') merged.phonCache = {};
       if (!merged.vocabScope) merged.vocabScope = 'all';
       if (!Array.isArray(merged.userTopics)) merged.userTopics = JSON.parse(JSON.stringify(DEFAULT_USER_TOPICS));
+      if (!Array.isArray(merged.importedArticles)) merged.importedArticles = [];
+      if (!merged.visionCfg || typeof merged.visionCfg !== 'object') merged.visionCfg = {url:'', model:'', key:''};
       return merged;
     } catch(e){ return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
   }
@@ -1434,7 +1584,7 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
       toast('本地存储空间不足，建议清除背景图或导出备份');
     }
   }
-  function allArticles(){ return [...(state.aiArticles || []), ...DATA.articles]; }
+  function allArticles(){ return [...(state.importedArticles || []), ...(state.aiArticles || []), ...DATA.articles]; }
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
   function toast(msg){
     const el = document.getElementById('toast');
@@ -2718,6 +2868,7 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
     if (topic === 'med_story') return 't-story';
     if (topic === 'classic') return 't-classic';
     if (topic === 'ai') return 't-ai';
+    if (topic === 'imported') return 't-import';
     if (String(topic || '').startsWith('ct_')) return 't-optics';
     return '';
   }
@@ -2750,7 +2901,10 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
               ? `<button type="button" class="pill-btn sm danger-soft" data-action="remove-reading" data-id="${esc(a.id)}">移除在读</button>`
               : `<button type="button" class="pill-btn sm ${inList?'ok-soft':''}" data-action="toggle-card-reading" data-id="${esc(a.id)}">${inList?'✓ 已在读':'+ 加入在读'}</button>`
             }
-            <button type="button" class="pill-btn sm" data-action="share-article" data-id="${esc(a.id)}">分享</button>
+            ${a.topic === 'imported' ? `
+              <button type="button" class="pill-btn sm" data-action="imp-edit-article" data-id="${esc(a.id)}">✎ 编辑</button>
+              <button type="button" class="pill-btn sm danger-soft" data-action="imp-delete-article" data-id="${esc(a.id)}">删除</button>
+            ` : `<button type="button" class="pill-btn sm" data-action="share-article" data-id="${esc(a.id)}">分享</button>`}
           </div>
         </div>
       </div>
@@ -2880,6 +3034,35 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
       stage.innerHTML = `
         <div class="sec-row"><h2 class="sec-title">我的在读 <span class="sec-sub">${list.length} 篇</span></h2></div>
         <div class="card-list">${list.length ? list.map(a => renderArticleCard(a, true)).join('') : '<div class="empty-box">「在读」列表还是空的。<br>在文章卡片或阅读页顶部点击「+ 加入在读」即可收藏到这里！</div>'}</div>
+      `;
+    } else if (currentSub === 'import') {
+      const list = state.importedArticles || [];
+      stage.innerHTML = `
+        <div class="sec-row" style="margin-bottom:8px;">
+          <h2 class="sec-title">我的导入 <span class="sec-sub">${list.length} 篇</span></h2>
+        </div>
+        <div class="imp-entry-grid">
+          <button type="button" class="imp-entry-card" data-action="open-import-sheet" data-mode="image">
+            <span class="imp-entry-ico">🖼️</span>
+            <span class="imp-entry-name">截图识别</span>
+            <span class="imp-entry-sub">多图拼接 · 补全</span>
+          </button>
+          <button type="button" class="imp-entry-card" data-action="open-import-sheet" data-mode="file">
+            <span class="imp-entry-ico">📄</span>
+            <span class="imp-entry-name">上课文件</span>
+            <span class="imp-entry-sub">Word / TXT / PDF</span>
+          </button>
+          <button type="button" class="imp-entry-card" data-action="open-import-sheet" data-mode="paste">
+            <span class="imp-entry-ico">📋</span>
+            <span class="imp-entry-name">粘贴内容</span>
+            <span class="imp-entry-sub">课件 / 讲义文本</span>
+          </button>
+        </div>
+        <div class="card-list">
+          ${list.length
+            ? list.map(a => renderArticleCard(a, false)).join('')
+            : '<div class="empty-box">还没有导入过文章。<br>点击上方「截图识别」「上课文件」或「粘贴内容」，即可把平时上课的资料做成和外刊一样的双语精读页（支持划词查音标、选好句与 AI 提问）！</div>'}
+        </div>
       `;
     }
   }
@@ -3796,6 +3979,220 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
 
   function closeAllOverlays(){ document.querySelectorAll('.overlay').forEach(o => o.classList.remove('open')); }
 
+  // ========= IMPORT ENGINE (MULTI-SCREENSHOT OCR/VISION + COURSE FILE PARSER + AI STITCH) =========
+  function updateImpWordCount(){
+    const txt = (document.getElementById('imp-body')?.value || '').trim();
+    const ps = txt ? txt.split(/\n{2,}/).map(s => s.trim()).filter(Boolean) : [];
+    const wc = txt ? txt.split(/\s+/).filter(Boolean).length : 0;
+    const el = document.getElementById('imp-wc-hint');
+    if (el) el.textContent = `${wc} 词 · ${ps.length} 段`;
+  }
+
+  function syncImportSheetUI(){
+    document.querySelectorAll('[data-action="imp-set-mode"]').forEach(b => b.classList.toggle('active', b.dataset.mode === impMode));
+    document.getElementById('imp-pane-image').style.display = impMode === 'image' ? 'block' : 'none';
+    document.getElementById('imp-pane-file').style.display = impMode === 'file' ? 'block' : 'none';
+    document.getElementById('imp-pane-paste').style.display = impMode === 'paste' ? 'block' : 'none';
+
+    document.querySelectorAll('[data-action="imp-set-ocr"]').forEach(b => b.classList.toggle('active', b.dataset.ocr === impOcrEngine));
+    const vBox = document.getElementById('imp-vision-cfg-box');
+    if (vBox) vBox.style.display = impOcrEngine === 'vision' ? 'block' : 'none';
+
+    const row = document.getElementById('imp-thumb-row');
+    if (row) {
+      row.innerHTML = impImages.map((img, i) => `
+        <div class="imp-thumb-card">
+          <img src="${img.dataUrl}" alt="截图 ${i+1}">
+          <span class="imp-thumb-badge">P${i+1}</span>
+          <div class="imp-thumb-acts">
+            <button type="button" class="imp-thumb-btn" data-action="imp-img-move" data-idx="${i}" data-dir="-1" title="前移">←</button>
+            <button type="button" class="imp-thumb-btn" data-action="imp-img-move" data-idx="${i}" data-dir="1" title="后移">→</button>
+            <button type="button" class="imp-thumb-btn del" data-action="imp-img-del" data-idx="${i}" title="移除">×</button>
+          </div>
+        </div>
+      `).join('');
+    }
+    updateImpWordCount();
+  }
+
+  function openImportSheet(mode, editArticleId){
+    const editObj = editArticleId ? (state.importedArticles || []).find(x => x.id === editArticleId) : null;
+    impMode = editObj ? 'paste' : (mode || 'image');
+    impImages = [];
+    document.getElementById('imp-edit-id').value = editObj ? editObj.id : '';
+    document.getElementById('imp-sheet-title').textContent = editObj ? '✎ 编辑已导入文章' : '📥 导入学习文章';
+    document.getElementById('imp-title').value = editObj ? (editObj.title || '') : '';
+    document.getElementById('imp-cn').value = editObj ? (editObj.cn || '') : '';
+    document.getElementById('imp-source').value = editObj ? (editObj.source || '') : '';
+    document.getElementById('imp-body').value = editObj ? (editObj.ps || []).join('\n\n') : '';
+    document.getElementById('imp-status').textContent = '';
+    document.getElementById('imp-file-meta').textContent = '';
+
+    const vc = state.visionCfg || {};
+    document.getElementById('imp-vis-url').value = vc.url || '';
+    document.getElementById('imp-vis-model').value = vc.model || '';
+    document.getElementById('imp-vis-key').value = vc.key || '';
+
+    syncImportSheetUI();
+    document.getElementById('import-article-overlay').classList.add('open');
+  }
+
+  function compressImageDataUrl(file, maxW, quality){
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onerror = () => reject(new Error('图片读取失败'));
+      fr.onload = () => {
+        const img = new Image();
+        img.onerror = () => resolve(fr.result);
+        img.onload = () => {
+          let w = img.width, h = img.height;
+          if (w > maxW) { h = Math.round(h * maxW / w); w = maxW; }
+          const cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          const ctx = cv.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(cv.toDataURL('image/jpeg', quality || 0.82));
+        };
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  async function extractTextViaVisionAPI(dataUrl, pageIdx, totalPages){
+    const url = (document.getElementById('imp-vis-url')?.value || state.visionCfg?.url || '').trim();
+    const model = (document.getElementById('imp-vis-model')?.value || state.visionCfg?.model || '').trim();
+    const key = (document.getElementById('imp-vis-key')?.value || state.visionCfg?.key || state.aiKey || '').trim();
+    if (!url || !model || !key) {
+      throw new Error('请先填写视觉大模型 API 的 Base URL、模型名与密钥，或切换为「免费在线 OCR」');
+    }
+    state.visionCfg = { url, model, key };
+    saveState();
+    const base = url.replace(/\/+$/, '');
+    const endpoint = /\/chat\/completions$/i.test(base) ? base : (/\/v1$/i.test(base) ? base + '/chat/completions' : base + '/v1/chat/completions');
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type':'application/json', 'Authorization': 'Bearer ' + key },
+      body: JSON.stringify({
+        model,
+        temperature: 0.1,
+        messages: [
+          {
+            role: 'system',
+            content: 'You are a precise academic OCR assistant. Transcribe ALL English article text from the screenshot faithfully, preserving paragraph breaks. Ignore phone status bars, UI buttons, ads, or page numbers. Output ONLY the extracted text.'
+          },
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: `请完整准确提取这张截图（第 ${pageIdx+1}/${totalPages} 页）中的英文文章正文，保留自然段落，忽略状态栏和无关按钮。只输出提取的正文。` },
+              { type: 'image_url', image_url: { url: dataUrl } }
+            ]
+          }
+        ]
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error?.message || `视觉 API 请求失败 (HTTP ${res.status})`);
+    return (data.choices?.[0]?.message?.content || '').trim();
+  }
+
+  async function extractTextViaFreeOCR(dataUrl){
+    const fd = new FormData();
+    fd.append('base64Image', dataUrl);
+    fd.append('language', 'eng');
+    fd.append('isOverlayRequired', 'false');
+    fd.append('OCREngine', '2');
+    fd.append('scale', 'true');
+    const res = await fetch('https://api.ocr.space/parse/image', {
+      method: 'POST',
+      headers: { 'apikey': 'helloworld' },
+      body: fd
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.IsErroredOnProcessing) {
+      const msg = Array.isArray(data.ErrorMessage) ? data.ErrorMessage.join('; ') : (data.ErrorMessage || '免费 OCR 服务繁忙');
+      throw new Error(msg);
+    }
+    return (data.ParsedResults || []).map(r => r.ParsedText || '').join('\n').trim();
+  }
+
+  async function extractDocxText(arrayBuffer){
+    const u8 = new Uint8Array(arrayBuffer);
+    const dv = new DataView(arrayBuffer);
+    let offset = 0;
+    const dec = new TextDecoder('utf-8');
+    while (offset + 30 < u8.length) {
+      if (dv.getUint32(offset, true) !== 0x04034b50) break;
+      const compMethod = dv.getUint16(offset + 8, true);
+      const compSize = dv.getUint32(offset + 18, true);
+      const nameLen = dv.getUint16(offset + 26, true);
+      const extraLen = dv.getUint16(offset + 28, true);
+      const name = dec.decode(u8.subarray(offset + 30, offset + 30 + nameLen));
+      const dataStart = offset + 30 + nameLen + extraLen;
+      const dataEnd = dataStart + compSize;
+      if (name === 'word/document.xml') {
+        const compBytes = u8.subarray(dataStart, dataEnd);
+        let xmlStr = '';
+        if (compMethod === 0) {
+          xmlStr = dec.decode(compBytes);
+        } else if (compMethod === 8 && typeof DecompressionStream !== 'undefined') {
+          const ds = new DecompressionStream('deflate-raw');
+          const stream = new Blob([compBytes]).stream().pipeThrough(ds);
+          xmlStr = await new Response(stream).text();
+        } else {
+          throw new Error('当前浏览器不支持直接解压 .docx，请另存为 .txt 或复制正文粘贴');
+        }
+        const doc = new DOMParser().parseFromString(xmlStr, 'application/xml');
+        const paras = [];
+        doc.querySelectorAll('p').forEach(p => {
+          const t = Array.from(p.querySelectorAll('t')).map(n => n.textContent || '').join('').trim();
+          if (t) paras.push(t);
+        });
+        return paras.join('\n\n');
+      }
+      offset = dataEnd;
+    }
+    throw new Error('未在 .docx 文件中找到正文内容');
+  }
+
+  function extractBasicPdfText(arrayBuffer){
+    const str = new TextDecoder('latin1').decode(new Uint8Array(arrayBuffer));
+    const chunks = [];
+    const btRe = /BT([\s\S]*?)ET/g;
+    let m;
+    while ((m = btRe.exec(str)) !== null) {
+      const inner = m[1];
+      const strRe = /\(([^()]*)\)/g;
+      let sm;
+      let line = '';
+      while ((sm = strRe.exec(inner)) !== null) {
+        line += sm[1].replace(/\\([()\\])/g, '$1').replace(/\\n/g, ' ');
+      }
+      if (/[A-Za-z]{3,}/.test(line)) chunks.push(line.trim());
+    }
+    return chunks.join('\n\n').trim();
+  }
+
+  async function polishImportedWithDeepSeek(rawText, isFromScreenshot){
+    const reply = await callDeepSeek([
+      {
+        role: 'system',
+        content: `你是专业的英文课程编辑与精读助手。请对用户导入的英文学习材料${isFromScreenshot ? '（来自多张截图 OCR 提取，可能存在断行、连字符拆分、轻微识别错字、相邻页重复行或边缘残缺）' : ''}进行整理：
+1. 修复断行、错误连字符与明显识别错字，合并重复行，合理分段；
+2. 忠实保留原文内容，如截图首尾存在极少残缺词句，可根据语境自然补全或平滑衔接；
+3. 提取或拟定准确的英文标题（title）与中文标题（cn）。
+只返回严格 JSON 对象（不要 Markdown 代码块）：{"title":"English Title","cn":"中文标题","ps":["para1","para2",...]}`
+      },
+      { role: 'user', content: rawText.slice(0, 12000) }
+    ]);
+    const cleaned = reply.replace(/```json|```/gi, '').trim();
+    const obj = JSON.parse(cleaned);
+    if (!obj || !Array.isArray(obj.ps) || !obj.ps.length) throw new Error('AI 整理返回格式异常');
+    return obj;
+  }
+
   function openTopicEditorSheet(tid){
     const userTopics = Array.isArray(state.userTopics) ? state.userTopics : DEFAULT_USER_TOPICS;
     const existing = tid ? userTopics.find(t => t.id === tid) : null;
@@ -3841,6 +4238,7 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
     if (!name) { toast('请填写专题名称'); return null; }
     const finalQuery = query || name;
     if (!Array.isArray(state.userTopics)) state.userTopics = JSON.parse(JSON.stringify(DEFAULT_USER_TOPICS));
+        if (!Array.isArray(state.importedArticles)) state.importedArticles = [];
     const existingId = document.getElementById('te-id').value.trim();
     let rec = existingId ? state.userTopics.find(t => t.id === existingId) : null;
     if (rec) {
@@ -4445,6 +4843,140 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
       return;
     }
 
+    // Import Article Workflow (Screenshots / Course Files / Paste)
+    if (act === 'open-import-sheet') { openImportSheet(el.dataset.mode || 'image', ''); return; }
+    if (act === 'imp-edit-article') { openImportSheet('paste', el.dataset.id); return; }
+    if (act === 'imp-delete-article') {
+      const id = el.dataset.id;
+      state.importedArticles = (state.importedArticles || []).filter(x => x.id !== id);
+      state.inReading = (state.inReading || []).filter(x => x !== id);
+      saveState(); renderArticles(); toast('已删除该导入文章');
+      return;
+    }
+    if (act === 'imp-set-mode') { impMode = el.dataset.mode || 'image'; syncImportSheetUI(); return; }
+    if (act === 'imp-set-ocr') { impOcrEngine = el.dataset.ocr || 'vision'; syncImportSheetUI(); return; }
+    if (act === 'imp-pick-images') { document.getElementById('imp-img-input').click(); return; }
+    if (act === 'imp-pick-file') { document.getElementById('imp-doc-input').click(); return; }
+    if (act === 'imp-img-del') {
+      const idx = parseInt(el.dataset.idx, 10);
+      if (!isNaN(idx)) { impImages.splice(idx, 1); syncImportSheetUI(); }
+      return;
+    }
+    if (act === 'imp-img-move') {
+      const idx = parseInt(el.dataset.idx, 10);
+      const dir = parseInt(el.dataset.dir, 10);
+      const tgt = idx + dir;
+      if (tgt >= 0 && tgt < impImages.length) {
+        const tmp = impImages[idx]; impImages[idx] = impImages[tgt]; impImages[tgt] = tmp;
+        syncImportSheetUI();
+      }
+      return;
+    }
+    if (act === 'imp-run-ocr') {
+      if (!impImages.length) { toast('请先选择至少 1 张截图'); return; }
+      const btn = document.getElementById('imp-run-ocr-btn');
+      const st = document.getElementById('imp-status');
+      btn.disabled = true; btn.textContent = '识别中...';
+      try {
+        const chunks = [];
+        for (let i = 0; i < impImages.length; i++) {
+          if (st) st.textContent = `正在识别第 ${i+1}/${impImages.length} 张截图...`;
+          const txt = impOcrEngine === 'vision'
+            ? await extractTextViaVisionAPI(impImages[i].dataUrl, i, impImages.length)
+            : await extractTextViaFreeOCR(impImages[i].dataUrl);
+          if (txt) chunks.push(txt);
+        }
+        let merged = chunks.join('\n\n').trim();
+        if (!merged) throw new Error('未能从截图中识别出文字，请确认图片清晰度');
+        document.getElementById('imp-body').value = merged;
+        if (!document.getElementById('imp-source').value.trim()) {
+          document.getElementById('imp-source').value = `截图提取 · ${impImages.length}页`;
+        }
+        updateImpWordCount();
+
+        const autoPolish = document.getElementById('imp-auto-polish')?.checked;
+        if (autoPolish && state.aiKey && state.aiKey.trim()) {
+          if (st) st.textContent = '识别完成，正在用 DeepSeek 智能拼接校对、补全残缺并生成标题...';
+          try {
+            const obj = await polishImportedWithDeepSeek(merged, true);
+            if (obj.title && !document.getElementById('imp-title').value.trim()) document.getElementById('imp-title').value = obj.title;
+            if (obj.cn && !document.getElementById('imp-cn').value.trim()) document.getElementById('imp-cn').value = obj.cn;
+            document.getElementById('imp-body').value = obj.ps.join('\n\n');
+            updateImpWordCount();
+            if (st) st.textContent = `✓ 已完成 ${impImages.length} 张截图识别与 AI 校对补全，检查后点击「保存到导入」`;
+          } catch(pe) {
+            if (st) st.textContent = `✓ 已完成原始文字提取（AI 校对跳过：${pe.message}），可直接微调保存`;
+          }
+        } else {
+          if (st) st.textContent = `✓ 已完成 ${impImages.length} 张截图文字提取，可微调后点击「保存到导入」`;
+        }
+      } catch(err) {
+        if (st) st.textContent = '⚠️ ' + err.message;
+        toast(err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = '🔍 开始识别提取';
+      }
+      return;
+    }
+    if (act === 'imp-ai-polish') {
+      const raw = (document.getElementById('imp-body')?.value || '').trim();
+      if (!raw) { toast('请先导入或粘贴英文正文'); return; }
+      const st = document.getElementById('imp-status');
+      el.disabled = true; el.textContent = '整理中...';
+      if (st) st.textContent = '✨ DeepSeek 正在校对断行、补全残缺并生成中英标题...';
+      try {
+        const obj = await polishImportedWithDeepSeek(raw, impMode === 'image');
+        if (obj.title) document.getElementById('imp-title').value = obj.title;
+        if (obj.cn) document.getElementById('imp-cn').value = obj.cn;
+        document.getElementById('imp-body').value = obj.ps.join('\n\n');
+        updateImpWordCount();
+        if (st) st.textContent = '✓ AI 整理完成，确认无误后点击「保存到导入」';
+        toast('整理与补全完成 ✓');
+      } catch(err) {
+        if (st) st.textContent = '⚠️ ' + err.message;
+        toast(err.message);
+      } finally {
+        el.disabled = false; el.textContent = '✨ AI 整理、补全与生成标题';
+      }
+      return;
+    }
+    if (act === 'imp-save-article') {
+      const bodyRaw = (document.getElementById('imp-body')?.value || '').replace(/\r/g, '').trim();
+      if (!bodyRaw) { toast('请先输入或提取文章正文'); return; }
+      const ps = bodyRaw.split(/\n{2,}/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+      if (!ps.length) { toast('文章正文不能为空'); return; }
+      let title = (document.getElementById('imp-title')?.value || '').trim();
+      if (!title) title = ps[0].split(/[.!?]/)[0].slice(0, 72).trim() || 'Imported Reading';
+      const cn = (document.getElementById('imp-cn')?.value || '').trim();
+      const source = (document.getElementById('imp-source')?.value || '').trim() || (impMode === 'image' ? '截图导入' : (impMode === 'file' ? '上课文件' : '粘贴导入'));
+      const wc = ps.join(' ').split(/\s+/).filter(Boolean).length;
+      const mins = Math.max(1, Math.round(wc / 180));
+      const editId = document.getElementById('imp-edit-id').value.trim();
+
+      if (!Array.isArray(state.importedArticles)) state.importedArticles = [];
+      let savedId = editId;
+      if (editId) {
+        const idx = state.importedArticles.findIndex(x => x.id === editId);
+        if (idx >= 0) {
+          state.importedArticles[idx] = { ...state.importedArticles[idx], title, cn, source, wc, mins, ps };
+        }
+      } else {
+        savedId = 'imp:' + Date.now();
+        const tag = impMode === 'image' ? '截图导入' : (impMode === 'file' ? '课堂文件' : '文本导入');
+        state.importedArticles.unshift({
+          id: savedId, tag, topic: 'imported', extra: false, full: true,
+          source, title, cn, wc, mins, ps, zh: [], createdAt: Date.now()
+        });
+      }
+      saveState();
+      closeAllOverlays();
+      currentSub = 'import';
+      document.querySelectorAll('[data-action="subtab"]').forEach(b => b.classList.toggle('active', b.dataset.sub === 'import'));
+      renderArticles();
+      toast(editId ? '导入文章已更新 ✓' : '已保存到「导入」，点击即可开始精读 ✓');
+      return;
+    }
+
     // Authoritative Media Explore
     if (act === 'open-explore') {
       document.getElementById('explore-status').textContent = '';
@@ -4715,7 +5247,7 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
     }
     if (act === 'del-note') { state.notes.splice(parseInt(el.dataset.idx, 10), 1); editingNoteIdx = -1; saveState(); renderNotes(); toast('已从笔记本移除'); return; }
     if (act === 'export-backup') {
-      const clone = {...state, aiKey: ''};
+      const clone = {...state, aiKey: '', visionCfg: {...(state.visionCfg||{}), key: ''}};
       const blob = new Blob([JSON.stringify(clone, null, 2)], {type:'application/json'});
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -4771,6 +5303,66 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
   });
 
   // Restore Backup
+  document.getElementById('imp-body').addEventListener('input', updateImpWordCount);
+
+  document.getElementById('imp-img-input').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+    const st = document.getElementById('imp-status');
+    if (st) st.textContent = `正在压缩处理 ${files.length} 张截图...`;
+    for (const f of files) {
+      try {
+        const durl = await compressImageDataUrl(f, 1500, 0.82);
+        impImages.push({ name: f.name, dataUrl: durl });
+      } catch(err) { toast('图片处理失败：' + f.name); }
+    }
+    if (st) st.textContent = `已添加 ${impImages.length} 张截图，点击「🔍 开始识别提取」即可提取全文`;
+    syncImportSheetUI();
+  });
+
+  document.getElementById('imp-doc-input').addEventListener('change', async (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    const meta = document.getElementById('imp-file-meta');
+    const st = document.getElementById('imp-status');
+    const ext = (f.name.split('.').pop() || '').toLowerCase();
+    const baseName = f.name.replace(/\.[^.]+$/, '');
+    if (meta) meta.textContent = `已选择文件：${f.name} (${Math.max(1, Math.round(f.size/1024))} KB)`;
+    if (st) st.textContent = '正在解析文件内容...';
+    try {
+      let text = '';
+      if (ext === 'docx') {
+        text = await extractDocxText(await f.arrayBuffer());
+      } else if (ext === 'pdf') {
+        text = extractBasicPdfText(await f.arrayBuffer());
+        if (!text || text.length < 40) {
+          if (st) st.textContent = '⚠️ 该 PDF 为压缩流或扫描图片版，建议截图后切换到「🖼️ 截图识别」提取完整正文。';
+          toast('该 PDF 无法直接读取纯文本，建议用截图识别');
+          return;
+        }
+      } else if (ext === 'html' || ext === 'htm') {
+        const rawHtml = await f.text();
+        const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+        doc.querySelectorAll('script,style,nav,header,footer').forEach(n => n.remove());
+        const ps = Array.from(doc.querySelectorAll('p,h1,h2,h3,li')).map(n => n.textContent.replace(/\s+/g,' ').trim()).filter(s => s.length > 20);
+        text = ps.length ? ps.join('\n\n') : (doc.body?.textContent || '').trim();
+      } else {
+        text = (await f.text()).replace(/\r/g, '').trim();
+      }
+      if (!text) throw new Error('未能从文件中提取到文字');
+      if (!document.getElementById('imp-title').value.trim()) document.getElementById('imp-title').value = baseName;
+      if (!document.getElementById('imp-source').value.trim()) document.getElementById('imp-source').value = '上课文件 · ' + ext.toUpperCase();
+      document.getElementById('imp-body').value = text;
+      updateImpWordCount();
+      if (st) st.textContent = `✓ 已成功提取文件内容，可微调或点击「✨ AI 整理」后保存`;
+    } catch(err) {
+      if (st) st.textContent = '⚠️ ' + err.message;
+      toast(err.message);
+    }
+  });
+
   document.getElementById('import-file').addEventListener('change', (e)=>{
     const file = e.target.files?.[0];
     if (!file) return;
