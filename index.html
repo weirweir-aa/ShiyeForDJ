@@ -1507,6 +1507,7 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
     sprintSeen: {},     // lowerWord -> { at, wrong } (non-repeating history)
     sprintStats: { rounds: 0, totalMastered: 0 },
     sprintSession: null,
+    ignoredWords: {},   // lowerWord -> true (marked '太简单·移除', excluded from flashcard & sprint)
     recRound: 0
   };
 
@@ -1662,6 +1663,7 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
       if (typeof merged.sprintN !== 'number' || merged.sprintN < 10 || merged.sprintN > 50) merged.sprintN = 20;
       if (!merged.sprintSeen || typeof merged.sprintSeen !== 'object') merged.sprintSeen = {};
       if (!merged.sprintStats || typeof merged.sprintStats !== 'object') merged.sprintStats = {rounds:0, totalMastered:0};
+      if (!merged.ignoredWords || typeof merged.ignoredWords !== 'object') merged.ignoredWords = {};
       return merged;
     } catch(e){ return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
   }
@@ -2287,7 +2289,7 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
 
       const dueEntries = Object.keys(state.srs.words)
         .map(k => ({key: k, ...state.srs.words[k]}))
-        .filter(e => !isUnstudiedAutoWord(e) && (e.nextReview || today) <= today)
+        .filter(e => !isUnstudiedAutoWord(e) && !(state.ignoredWords && state.ignoredWords[e.key]) && (e.nextReview || today) <= today)
         .sort((a, b) => (b.fromReading ? 1 : 0) - (a.fromReading ? 1 : 0) || (a.stage - b.stage));
 
       for (const e of dueEntries) {
@@ -2305,7 +2307,7 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
     let newAdded = 0;
     for (let i = 0; i < poolKeys.length && newAdded < 15; i++) {
       const k = poolKeys[i];
-      if (!k || state.srs.words[k]) continue;
+      if (!k || state.srs.words[k] || (state.ignoredWords && state.ignoredWords[k])) continue;
       const vObj = getVocabEntryByKey(k);
       if (!vObj || isUnlistedDef(vObj.zh)) continue;
       state.srs.words[k] = {
@@ -3300,9 +3302,27 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
     document.getElementById('reader-body').scrollTop = 0;
   }
 
+  function removeSavedWordEverywhere(keyList){
+    const ks = new Set((keyList || []).map(x => String(x || '').toLowerCase().trim()).filter(Boolean));
+    if (!ks.size) return;
+    state.savedWords = (state.savedWords || []).filter(sw => !ks.has((sw.word || '').toLowerCase().trim()));
+    if (state.srs && state.srs.words) {
+      ks.forEach(k => {
+        if (state.srs.words[k]) delete state.srs.words[k];
+      });
+    }
+    if (state.srs && state.srs.daily && Array.isArray(state.srs.daily.queue)) {
+      const before = state.srs.daily.queue.length;
+      state.srs.daily.queue = state.srs.daily.queue.filter(q => !ks.has((q.key || '').toLowerCase()));
+      const diff = before - state.srs.daily.queue.length;
+      if (diff > 0) {
+        state.srs.daily.totalTargets = Math.max(state.srs.daily.doneCount || 0, (state.srs.daily.totalTargets || 0) - diff);
+      }
+    }
+  }
+
   function tokenizeParagraph(text, pIdx){
-    const savedSet = new Set(state.savedWords.map(w => w.word.toLowerCase()));
-    Object.keys(state.srs?.words || {}).forEach(k => { if (state.srs.words[k]?.fromReading) savedSet.add(k); });
+    const savedSet = new Set((state.savedWords || []).map(w => (w.word || '').toLowerCase()));
     return text.replace(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g, (m) => {
       const wi = pageWordCounter++;
       const cls = savedSet.has(m.toLowerCase()) ? 'w-tok saved' : 'w-tok';
@@ -3498,20 +3518,26 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
 
   function openWordPopover(rawWord, pIdx){
     const info = lookupDict(rawWord);
+    const lemma = (info.word || rawWord).trim();
+    const lemmaLower = lemma.toLowerCase();
     const para = currentArticle && currentArticle.ps ? currentArticle.ps[pIdx] : '';
     const sent = extractSentence(para, rawWord);
+    const rp = resolvePhonetic(lemma);
+    const phonStr = info.phonVerified ? info.phon : (rp.verified ? rp.phon : (info.phon || rp.phon));
+    const isVerified = !!(info.phonVerified || rp.verified);
     currentWordCtx = {
-      word: rawWord, base: info.word, phon: info.phon, pos: info.pos || '',
+      word: lemma, rawWord: rawWord, base: lemma, phon: phonStr, phonVerified: isVerified, pos: info.pos || '',
       defZh: info.defZh, defEn: info.defEn, ex: info.ex, sentence: sent,
       found: !!info.found, source: info.source || 'none'
     };
 
-    document.getElementById('wp-word').textContent = rawWord;
-    document.getElementById('wp-phon').textContent = info.phon || resolvePhonetic(rawWord).phon;
-    if (!info.phonVerified) {
-      silentlyFetchOfficialIPA(rawWord, (officialIpa) => {
-        if (currentWordCtx.word.toLowerCase() === rawWord.toLowerCase()) {
+    document.getElementById('wp-word').textContent = lemmaLower !== rawWord.toLowerCase() ? `${lemma} (${rawWord})` : lemma;
+    document.getElementById('wp-phon').textContent = phonStr + (isVerified ? '' : ' (估)');
+    if (!isVerified) {
+      silentlyFetchOfficialIPA(lemma, (officialIpa) => {
+        if ((currentWordCtx.base || '').toLowerCase() === lemmaLower) {
           currentWordCtx.phon = officialIpa;
+          currentWordCtx.phonVerified = true;
           const pEl = document.getElementById('wp-phon');
           if (pEl) pEl.textContent = officialIpa;
         }
@@ -3533,8 +3559,18 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
   }
 
   function updateWordSaveBtn(){
-    const saved = state.savedWords.some(w => w.word.toLowerCase() === currentWordCtx.word.toLowerCase());
-    document.getElementById('wp-save-btn').textContent = saved ? '✓ 已在生词本' : '+ 生词本';
+    const kBase = (currentWordCtx.base || currentWordCtx.word || '').toLowerCase();
+    const kRaw = (currentWordCtx.rawWord || currentWordCtx.word || '').toLowerCase();
+    const saved = (state.savedWords || []).some(w => {
+      const lw = (w.word || '').toLowerCase();
+      return lw === kBase || lw === kRaw;
+    });
+    const btn = document.getElementById('wp-save-btn');
+    if (btn) {
+      btn.textContent = saved ? '✓ 已添加 (点此移除)' : '+ 加入生词本';
+      btn.classList.toggle('danger-soft', saved);
+      btn.classList.toggle('primary', !saved);
+    }
   }
 
   // ========= DEEPSEEK API =========
@@ -3769,7 +3805,7 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
     const addCand = (rawKey, origin, customSentence, allowReviewed) => {
       if (picked.length >= targetN) return false;
       const k = String(rawKey || '').toLowerCase().trim();
-      if (!k || pickedSet.has(k)) return false;
+      if (!k || pickedSet.has(k) || (state.ignoredWords && state.ignoredWords[k])) return false;
       if (!allowReviewed && seen[k]) return false;
       if (isCooling(k)) return false;
       const entry = getVocabEntryByKey(k);
@@ -4171,8 +4207,9 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
           ${item.en ? `<div class="def-row"><span class="def-badge en">英</span><span class="wp-def-en-txt">${esc(item.en)}</span></div>` : ''}
           <div class="sprint-cloze-box">${item.markHtml}</div>
           <div class="hand-bar" style="margin-top:14px;">
-            <button type="button" class="pill-btn" data-action="speak-word" data-w="${esc(item.word)}">🔊 再听发音</button>
-            <button type="button" class="pill-btn primary" style="padding:10px 22px;font-size:14.5px;" data-action="sprint-stage1-ok">记住了，下一张 →</button>
+            <button type="button" class="pill-btn sm" data-action="sprint-too-easy">✓ 太简单·移除</button>
+            <button type="button" class="pill-btn" data-action="speak-word" data-w="${esc(item.word)}">🔊 发音</button>
+            <button type="button" class="pill-btn primary" style="padding:10px 20px;font-size:14.5px;" data-action="sprint-stage1-ok">记住了 →</button>
           </div>
         </div>
       `;
@@ -4223,9 +4260,10 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
                 </span>
               </button>
             `).join('')}
-            <div class="quiz-extra-row">
-              <button type="button" class="quiz-extra-btn fuzzy" data-action="sprint-miss" data-reason="模糊">模糊一下</button>
-              <button type="button" class="quiz-extra-btn unknown" data-action="sprint-miss" data-reason="不会">不会，看答案</button>
+            <div class="quiz-extra-row" style="grid-template-columns:1fr 1fr 1fr;">
+              <button type="button" class="quiz-extra-btn fuzzy" data-action="sprint-miss" data-reason="模糊">模糊</button>
+              <button type="button" class="quiz-extra-btn unknown" data-action="sprint-miss" data-reason="不会">不会</button>
+              <button type="button" class="quiz-extra-btn" style="background:var(--surface-2);color:var(--text-2);border-color:var(--border);" data-action="sprint-too-easy">✓ 太简单</button>
             </div>
           </div>
         `}
@@ -4278,6 +4316,7 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
           <div class="hand-bar" style="margin-top:10px;">
             <button type="button" class="pill-btn sm soft" data-action="sprint-spell-hint">💡 字母提示</button>
             <button type="button" class="pill-btn sm danger-soft" data-action="sprint-miss" data-reason="不会拼写">不会，看答案</button>
+            <button type="button" class="pill-btn sm" data-action="sprint-too-easy">✓ 太简单·移除</button>
           </div>
         `}
       </div>
@@ -4456,9 +4495,10 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
               </span>
             </button>
           `).join('')}
-          <div class="quiz-extra-row">
+          <div class="quiz-extra-row" style="grid-template-columns:1fr 1fr 1fr;">
             <button type="button" class="quiz-extra-btn fuzzy" data-action="quiz-fuzzy">🤔 模糊</button>
             <button type="button" class="quiz-extra-btn unknown" data-action="quiz-unknown">❓ 不认识</button>
+            <button type="button" class="quiz-extra-btn" style="background:var(--surface-2);color:var(--text-2);border-color:var(--border);" data-action="fc-too-easy">✓ 太简单</button>
           </div>
         </div>
       `;
@@ -5142,6 +5182,7 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
         if (!Array.isArray(state.importedArticles)) state.importedArticles = [];
         if (!state.sprintSeen || typeof state.sprintSeen !== 'object') state.sprintSeen = {};
         if (!state.sprintStats || typeof state.sprintStats !== 'object') state.sprintStats = {rounds:0, totalMastered:0};
+        if (!state.ignoredWords || typeof state.ignoredWords !== 'object') state.ignoredWords = {};
         if (typeof state.sprintN !== 'number' || state.sprintN < 10 || state.sprintN > 50) state.sprintN = 20;
     const existingId = document.getElementById('te-id').value.trim();
     let rec = existingId ? state.userTopics.find(t => t.id === existingId) : null;
@@ -5405,15 +5446,23 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
     }
     if (act === 'close-word-pop') { document.getElementById('word-pop-wrap').classList.remove('open'); return; }
     if (act === 'wp-toggle-save') {
-      const idx = state.savedWords.findIndex(w => w.word.toLowerCase() === currentWordCtx.word.toLowerCase());
+      const lemma = (currentWordCtx.base || currentWordCtx.word || '').trim();
+      const kBase = lemma.toLowerCase();
+      const kRaw = (currentWordCtx.rawWord || currentWordCtx.word || '').toLowerCase();
+      const idx = state.savedWords.findIndex(w => {
+        const lw = (w.word || '').toLowerCase();
+        return lw === kBase || lw === kRaw;
+      });
       if (idx >= 0) {
-        state.savedWords.splice(idx, 1);
-        toast('已从生词本移除');
+        const removedKey = (state.savedWords[idx].word || '').toLowerCase();
+        removeSavedWordEverywhere([removedKey, kBase, kRaw]);
+        toast(`已从生词本与复习队列移除「${lemma}」`);
         saveState(); updateWordSaveBtn(); renderReaderBody();
         return;
       }
+      if (state.ignoredWords && state.ignoredWords[kBase]) delete state.ignoredWords[kBase];
       const wObj = {
-        word: currentWordCtx.word,
+        word: lemma,
         phon: currentWordCtx.phon,
         pos: currentWordCtx.pos || '',
         defZh: currentWordCtx.defZh,
@@ -5425,6 +5474,7 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
       state.savedWords.unshift(wObj);
       registerReadingWordToSRS(wObj);
       saveState(); updateWordSaveBtn(); renderReaderBody();
+      toast(`已添加原形「${lemma}」到生词本 ✓`);
 
       // If this word was unlisted in offline lexicon and DeepSeek Key is ready, auto-fetch & ingest right away!
       if (!currentWordCtx.found && state.aiKey && state.aiKey.trim()) {
@@ -5625,11 +5675,14 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
       const k = (el.dataset.w || '').toLowerCase();
       const item = state.sprintSession?.words?.[k];
       if (!item) return;
-      const exists = (state.savedWords || []).some(sw => sw.word.toLowerCase() === k);
-      if (!exists) {
+      const idx = (state.savedWords || []).findIndex(sw => (sw.word || '').toLowerCase() === k);
+      if (idx >= 0) {
+        removeSavedWordEverywhere([k, item.word]);
+        saveState(); renderVocab(); toast(`已从生词本移除：${item.word}`);
+      } else {
         state.savedWords.unshift({
-          word: item.word, phon: item.phon, def: item.zh, defEn: item.en,
-          ex: item.rawSentence, sentence: item.rawSentence, addedAt: Date.now()
+          word: item.word, phon: item.phon, defZh: item.zh, defEn: item.en,
+          ex: item.rawSentence, sentence: item.rawSentence, savedAt: Date.now()
         });
         saveState(); renderVocab(); toast(`已加入生词本：${item.word} ✓`);
       }
@@ -5646,6 +5699,53 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
       else handleQuizMiss('wrong', picked.label);
       return;
     }
+    if (act === 'fc-too-easy') {
+      const daily = state.srs?.daily;
+      if (!daily || !daily.queue.length) return;
+      const item = daily.queue[0];
+      const k = item.key;
+      const wName = state.srs.words[k]?.word || k;
+      if (!state.ignoredWords) state.ignoredWords = {};
+      state.ignoredWords[k] = true;
+      delete state.srs.words[k];
+      state.savedWords = (state.savedWords || []).filter(sw => (sw.word || '').toLowerCase() !== k);
+      daily.queue = daily.queue.filter(q => q.key !== k);
+      daily.doneCount = (daily.doneCount || 0) + 1;
+      fcDetailState = null;
+      quizCurrentOpts = null;
+      saveState(); renderVocab();
+      toast(`已移除简单词「${wName}」，后续不再推荐 ✓`);
+      return;
+    }
+    if (act === 'sprint-too-easy') {
+      const sess = state.sprintSession;
+      if (!sess || !sess.queue.length) return;
+      const k = sess.queue[0];
+      const item = sess.words[k];
+      const wName = item?.word || k;
+      if (!state.ignoredWords) state.ignoredWords = {};
+      state.ignoredWords[k] = true;
+      delete state.srs.words[k];
+      state.savedWords = (state.savedWords || []).filter(sw => (sw.word || '').toLowerCase() !== k);
+      sess.queue = sess.queue.filter(q => q !== k);
+      delete sess.words[k];
+      sess.doneWords = (sess.doneWords || 0) + 1;
+      sess.stagePasses = Math.min(sess.targetN * 4, (sess.stagePasses || 0) + (5 - (item?.stage || 1)));
+      while (sess.queue.length < 6 && sess.unseenPool.length > 0) {
+        sess.queue.push(sess.unseenPool.shift());
+      }
+      if (sess.queue.length === 0 && sess.unseenPool.length === 0) {
+        sess.completed = true;
+        sess.finishedAt = Date.now();
+      }
+      sprintFeedback = null;
+      sprintHintLevel = 0;
+      sprintCurOpts = null;
+      saveState(); renderVocab();
+      toast(`已移除简单词「${wName}」，后续不再推荐 ✓`);
+      return;
+    }
+
     if (act === 'quiz-fuzzy') { if (!quizLocked) handleQuizMiss('fuzzy', ''); return; }
     if (act === 'quiz-unknown') { if (!quizLocked) handleQuizMiss('unknown', ''); return; }
     if (act === 'fc-detail-continue') { fcDetailState = null; renderVocab(); return; }
@@ -5759,8 +5859,16 @@ window.__SHIYE_DATA__ = {articles:[{"id":"press:press1631664514","tag":"外刊�
       return;
     }
     if (act === 'del-word') {
-      state.savedWords.splice(parseInt(el.dataset.idx, 10), 1);
-      saveState(); renderVocab(); toast('已移除'); return;
+      const idx = parseInt(el.dataset.idx, 10);
+      const target = state.savedWords[idx];
+      if (target) {
+        removeSavedWordEverywhere([target.word]);
+      } else if (!isNaN(idx)) {
+        state.savedWords.splice(idx, 1);
+      }
+      saveState(); renderVocab();
+      if (currentArticle) renderReaderBody();
+      toast('已从生词本与复习队列移除 ✓'); return;
     }
 
     // Customizer & Appearance
