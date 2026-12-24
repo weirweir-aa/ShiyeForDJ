@@ -1085,6 +1085,17 @@ a.menu-item{text-decoration:none;color:inherit;}
   padding:5px 12px;border-radius:999px;background:var(--surface-2);
   border:1px solid var(--border);font-weight:700;color:var(--text);
 }
+.ann-star-box{
+  margin-top:10px;padding:10px 12px;border-radius:12px;
+  background:var(--warn-soft);border:1px solid rgba(180,83,9,0.25);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  font-size:13px;font-weight:700;color:var(--text);
+}
+.ann-star-btn{
+  display:inline-flex;align-items:center;gap:5px;text-decoration:none;
+  padding:6px 12px;border-radius:999px;background:var(--accent);color:var(--accent-fg);
+  font-size:12px;font-weight:700;white-space:nowrap;
+}
 .img-zoom-overlay{
   position:fixed;inset:0;z-index:160;background:rgba(0,0,0,0.88);
   display:none;align-items:center;justify-content:center;padding:16px;cursor:zoom-out;
@@ -6377,6 +6388,26 @@ window.__SHIYE_DATA__ = {"articles":[{"id":"press:press1631664514","tag":"外刊
         }
       ],
       tip: '隐私提示：API Key 仅保存在你当前设备的浏览器本地，不会上传到任何第三方服务器；更换设备或浏览器时重新填入即可。'
+    },
+    {
+      id: 'ann-tips-20261224',
+      pinned: false,
+      date: '2026-12-24',
+      tag: '温馨提示',
+      title: '温馨提示：数据备份、更新与共同维护',
+      steps: [
+        {
+          title: '💾 关于数据同步与备份',
+          html: '由于网站目前没有后端服务器，大家的使用数据暂时无法自动同步。我已经在 <b>「我的」→「学习记录迁移」</b> 中添加了导出备份功能；更换设备或浏览器时，先导出 JSON 文件再导入新的设备或浏览器，阅读记录、生词本、笔记与画像都不会丢失。'
+        },
+        {
+          title: '🌱 更新计划与共同维护',
+          html: '我会不定期更新新的功能，同时尽量保持页面的简洁性。每个人的需求都不一样，如果大家有想法欢迎随时与我联系，也非常欢迎想和我<b>共同维护</b>的伙伴加入！'
+        }
+      ],
+      starText: '如果喜欢的话给我的 GitHub 点个 star 吧！！！',
+      starUrl: 'https://github.com/weirweir-aa/ShiyeForDJ',
+      starLabel: 'weirweir-aa/ShiyeForDJ'
     }
   ];
 
@@ -6386,12 +6417,15 @@ window.__SHIYE_DATA__ = {"articles":[{"id":"press:press1631664514","tag":"外刊
       return String(b.date || '').localeCompare(String(a.date || ''));
     });
   }
+  function getLatestAnnounceToken(){
+    if (!ANNOUNCEMENTS.length) return '';
+    return ANNOUNCEMENTS.map(a => a.id).sort().join('|');
+  }
   function syncAnnounceUnreadDot(){
     const dot = document.getElementById('announce-unread-dot');
     if (!dot) return;
-    const sorted = getSortedAnnouncements();
-    const latestId = sorted[0]?.id || '';
-    dot.classList.toggle('show', !!latestId && state.lastSeenAnnounceId !== latestId);
+    const tok = getLatestAnnounceToken();
+    dot.classList.toggle('show', !!tok && state.lastSeenAnnounceId !== tok);
   }
   function renderAnnouncements(){
     const box = document.getElementById('announce-list');
@@ -6420,6 +6454,13 @@ window.__SHIYE_DATA__ = {"articles":[{"id":"press:press1631664514","tag":"外刊
           <button type="button" class="pill-btn sm primary" data-action="ann-goto-ai">前往 AI 设置 ›</button>
         </div>
       ` : '';
+      const starHtml = ann.starUrl ? `
+        <div class="ann-star-box">
+          <span>⭐ ${esc(ann.starText || '欢迎点个 Star！')}</span>
+          <a class="ann-star-btn" href="${esc(ann.starUrl)}" target="_blank" rel="noopener noreferrer">前往 GitHub ↗</a>
+        </div>
+        <div style="font-size:11.5px;color:var(--text-3);margin-top:5px;word-break:break-all;text-align:center;">${esc(ann.starUrl)}</div>
+      ` : '';
       return `
         <div class="ann-card ${ann.pinned ? 'pinned' : ''}">
           <div class="ann-head">
@@ -6433,6 +6474,7 @@ window.__SHIYE_DATA__ = {"articles":[{"id":"press:press1631664514","tag":"外刊
           ${ann.lead ? `<p class="ann-lead">${esc(ann.lead)}</p>` : ''}
           ${stepsHtml}
           ${ann.tip ? `<div class="ann-tip">💡 ${esc(ann.tip)}</div>` : ''}
+          ${starHtml}
           ${actionsHtml}
         </div>
       `;
@@ -6440,9 +6482,9 @@ window.__SHIYE_DATA__ = {"articles":[{"id":"press:press1631664514","tag":"外刊
   }
   function openAnnouncements(){
     renderAnnouncements();
-    const sorted = getSortedAnnouncements();
-    if (sorted[0]?.id) {
-      state.lastSeenAnnounceId = sorted[0].id;
+    const tok = getLatestAnnounceToken();
+    if (tok) {
+      state.lastSeenAnnounceId = tok;
       saveState();
       syncAnnounceUnreadDot();
     }
